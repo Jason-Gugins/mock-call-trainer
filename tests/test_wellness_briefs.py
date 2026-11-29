@@ -27,7 +27,6 @@ class SchemaTests(unittest.TestCase):
         for field in ("setup", "objection", "position", "evidence", "source"):
             self.assertTrue(hasattr(s, field))
             self.assertTrue(getattr(s, field).strip() or field == "evidence")
-        re.compile("")  # placeholder no-op; real regex checks live in brief tests
 
 
 class W1Tests(unittest.TestCase):

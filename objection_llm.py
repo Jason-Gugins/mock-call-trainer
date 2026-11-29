@@ -79,7 +79,8 @@ HISTORY_NAME = "objection_llm_history.csv"
 
 Capture = Callable[[], Tuple[str, Optional[float], bool]]
 # Scenario rounds may add setup=/position= kwargs; AV rounds call it bare.
-React = Callable[[str, int], Optional[str]]
+# Scenario rounds (the drill pack) pass setup=/position=; AV rounds call bare.
+React = Callable[..., Optional[str]]
 SpeakCue = Callable[[str], None]
 
 DEAD_API_NOTE = ("  [buyer] the reaction API is unreachable -- buyer reactions "
