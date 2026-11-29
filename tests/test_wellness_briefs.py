@@ -603,5 +603,94 @@ class BuyerAddendumTests(unittest.TestCase):
         self.assertIn("clean exit", add)                  # 2nd no: exit right
 
 
+class GoldenFixtureTests(unittest.TestCase):
+    """The pack's own scoring rule applied to the pack's own lines.
+
+    tests/data/wellness_scripts.txt holds the caller's FIRST lines from
+    Scripts 2, 5, 7, 12 and 14 of the Owner Objection Drill Pack — one per
+    line, prefixed with its script marker — plus Script 2's clean exit as a
+    second entry for its brief (S2b, the pack's ONE exception).  Each line is
+    mapped to its brief + scenario and asserted through the REAL grader:
+    acknowledged, a question (except S2b), a reflexive move, verdict
+    FAST/OK/CUT-IN at a synthetic 1.2s onset, and no product before they
+    answer.  If the grader and the pack ever disagree, the fix is a surgical
+    ADDITION to a grader bank — never a relaxation of the capability MISS.
+    """
+
+    GOLDEN = Path(__file__).resolve().parent / "data" / "wellness_scripts.txt"
+
+    # script marker -> (brief id, scenario id whose objection the line answers)
+    MAP = {
+        "S2": ("W1", "W1-S2"),    # "Not interested." — after the opener
+        "S2b": ("W1", "W1-S2"),   # Script 2's second no — the clean exit
+        "S5": ("W2", "W2-S5"),    # "We already use Mindbody." — mid-call
+        "S7": ("W3", "W3-S7"),    # "We can't afford software." — after pain
+        "S12": ("W3", "W3-S12"),  # "We tried software like this..." — any point
+        "S14": ("W5", "W5-S14"),  # "Those gym numbers don't apply..." — mid-call
+    }
+
+    # The pack's ONE exception: Script 2's second no is answered with a clean
+    # exit that asks nothing — and the pack calls that the right line.  The
+    # grader logs question=N; pinned here as correct.
+    NO_QUESTION = {"S2b"}
+
+    EXPECTED = {
+        "S2": "Fair enough. Can I ask what you're using for bookings today?",
+        "S2b": "Fair enough. I'll leave it there. I'll send one short email "
+               "so you have it, and I won't chase. Have a good one.",
+        "S5": "That makes sense. Which part of it still leaves your team "
+              "doing things by hand?",
+        "S7": "Fair enough. Can I ask how many staff you have?",
+        "S12": "That's fair. Was it the software, or the way it was set up?",
+        "S14": "You're not wrong. That number was about gyms. Can I ask what "
+               "your no-shows look like on a full evening class?",
+    }
+
+    def load_golden(self):
+        entries = []
+        for raw in self.GOLDEN.read_text(encoding="utf-8").splitlines():
+            line = raw.strip()
+            if not line or line.startswith("#"):
+                continue
+            tag, sep, text = line.partition(":")
+            self.assertTrue(sep, f"fixture line missing its script marker: {raw!r}")
+            entries.append((tag.strip(), text.strip()))
+        return entries
+
+    def test_fixture_holds_the_six_pack_lines_verbatim(self):
+        entries = self.load_golden()
+        self.assertEqual([t for t, _ in entries],
+                         ["S2", "S2b", "S5", "S7", "S12", "S14"])
+        for tag, text in entries:
+            with self.subTest(script=tag):
+                self.assertEqual(text, self.EXPECTED[tag])
+
+    def test_every_line_maps_to_its_brief_and_scenario(self):
+        briefs_hit = set()
+        for tag, _ in self.load_golden():
+            with self.subTest(script=tag):
+                brief_id, scen_id = self.MAP[tag]
+                scen = next(s for s in B.get_brief(brief_id).scenarios
+                            if s.id == scen_id)
+                self.assertTrue(scen.objection)   # the line answers this objection
+                briefs_hit.add(brief_id)
+        self.assertEqual(briefs_hit, {"W1", "W2", "W3", "W5"})
+
+    def test_golden_lines_pass_the_real_grader(self):
+        # The pack's drill rule: score each first line on the three flags —
+        # acknowledged, question, reflex — and no product before they answer.
+        for tag, text in self.load_golden():
+            with self.subTest(script=tag):
+                self.assertTrue(G.is_acknowledged(text), tag)
+                if tag in self.NO_QUESTION:
+                    self.assertFalse(G.has_question(text), tag)
+                else:
+                    self.assertTrue(G.has_question(text), tag)
+                hit, verdict = G.score_objection_shot(text, 1.2)   # synthetic onset
+                self.assertTrue(hit, tag)
+                self.assertIn(verdict, ("FAST", "OK", "CUT-IN"), tag)
+                self.assertFalse(G.mentions_capability(text), tag)
+
+
 if __name__ == "__main__":
     unittest.main()

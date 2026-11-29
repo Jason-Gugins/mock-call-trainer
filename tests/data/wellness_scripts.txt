@@ -1,0 +1,6 @@
+S2:Fair enough. Can I ask what you're using for bookings today?
+S2b:Fair enough. I'll leave it there. I'll send one short email so you have it, and I won't chase. Have a good one.
+S5:That makes sense. Which part of it still leaves your team doing things by hand?
+S7:Fair enough. Can I ask how many staff you have?
+S12:That's fair. Was it the software, or the way it was set up?
+S14:You're not wrong. That number was about gyms. Can I ask what your no-shows look like on a full evening class?

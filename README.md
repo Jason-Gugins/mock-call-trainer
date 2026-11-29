@@ -178,7 +178,7 @@ features or stack questions, objects along the grid, and hangs up when the arc c
 ```powershell
 .\.venv\Scripts\python.exe mock_call.py --llm                       # seeded random brief
 .\.venv\Scripts\python.exe mock_call.py --llm --brief A1            # Susie, theatre marketing
-.\.venv\Scripts\python.exe mock_call.py --list-briefs               # all 12 (6 personas x V1/V2)
+.\.venv\Scripts\python.exe mock_call.py --list-briefs               # all 18 (12 AudienceView + 6 WellnessLiving)
 .\.venv\Scripts\python.exe mock_call.py --llm --text                # type instead of speak
 .\.venv\Scripts\python.exe mock_call.py --llm-check                 # verify key + models
 ```
@@ -266,6 +266,82 @@ object — handy for handing the comparison to an LLM.
 
 ---
 
+## WellnessLiving Owner pack
+
+Eighteen briefs now: the 12 AudienceView personas plus six (`W1`–`W6`) built
+from the **WellnessLiving Owner Objection Drill Pack** — one persona, the
+owner, across six conversations that differ by *where in the call they hit*.
+Each W-brief is full-RIQ (works as a full `--llm` call and as a `--grid` prep
+drill) and carries **position-aware objection scenarios**: the pack's verbatim
+"RIQ setup." line prints as `CALL POSITION:` before the objection lands, and
+the armed case-study line prints as `Armed:` **after** you're graded — respond
+first, then check the Arsenal line. The buyer brain is loaded with the pack's
+Evidence Bank, so facts quoted from it read as real to the buyer, the honest
+bridge is respected, and an uncited "most owners I talk to" cools them.
+
+| Brief | Owner variant | What it trains |
+| --- | --- | --- |
+| `W1` — the Base Owner | Sam, single-location gym (Scripts 1, 2, 3, 11) | The full Script 1 shape (retention ≈ two-thirds, the January challenge already promoted, "who's still a member in the summer?") plus the after-opener brush-off, the between-tasks clock, and the honesty gate ("I don't take sales calls."). |
+| `W2` — the Incumbent | Leo, runs Mindbody, just renewed (Scripts 5, 6) | The sore-spot play ("which part of it still leaves your team doing things by hand?") and the renewal wall ("You're a year early."). |
+| `W3` — the Burn Scar + Price | Rosie, small studio, failed switch (Scripts 12, 7) | "What failed, the software or the setup?" — migration assurance after a bad past switch — and the price-math answer once pain is out ("We can't afford software. How much is this, anyway?"). |
+| `W4` — the Gatekeepers | Priya, a partner/manager/front desk in the way (Scripts 8, 9, 10) | The multi-thread play after price, the manager-handles-software mid-call, and the champion ask when the front desk picks up. |
+| `W5` — the Boutique Pushback | Deb, 30-person boutique studio (Scripts 13, 14 + "no problem"/"email me") | "Those gym numbers don't apply to us" — answered with honest sourcing ("industry roundups, treat it as rough"), never a bigger statistic — plus the desk-booking member base and the brush-that-isn't. |
+| `W6` — the Gauntlet | Sam again, five objections chained (Script 15) | Five objections in one call, each in one breath: acknowledge, one question, their words, one clear next step. |
+
+### Drill order (the pack's §5)
+
+1. **Script 1 once for shape** — one full `--llm --brief W1` call, the whole
+   arc on the page once.
+2. **Scripts 2–14, one per sitting, both parts out loud** — play the owner
+   too. The **one-second gap is the reflex clock**: let the objection land,
+   then answer.
+3. **Score each first line on the three flags** — acknowledged, question,
+   reflex — and **no product before they answer**. (`tests/data/wellness_scripts.txt`
+   pins the pack's own model first lines through the real grader, so the drill
+   rule and the grader agree — including the one exception: Script 2's clean
+   exit asks nothing and is still the right line.)
+4. **Script 15 last, twice** — the gauntlet below with `--reps 10` (it cycles
+   from the top).
+5. **Then one run with no notes at all.**
+
+```powershell
+.\.venv\Scripts\python.exe mock_call.py --llm --brief W1                     # full call: the Script 1 shape
+.\.venv\Scripts\python.exe mock_call.py --objection --llm --brief W6 --reps 10   # the gauntlet, twice
+.\.venv\Scripts\python.exe mock_call.py --objection --llm --brief W6 --text --reps 5  # one gauntlet pass, typed
+.\.venv\Scripts\python.exe mock_call.py --grid --brief W3                    # 120s prep drill against the burn scar
+.\.venv\Scripts\python.exe mock_call.py --list-briefs                        # all 18 briefs, W1-W6 labeled
+```
+
+`--brief W1` runs on the existing flag — no new options. No new modules
+either: the whole pack is data inside `riq_briefs.py` plus the scenario
+support `objection_llm.py` and `riq_prompts.py` already had, and
+`python progress.py --llm` breaks the funnel down per W-brief for free.
+
+### Evidence Bank rules (the caller's side)
+
+- **State the published facts exactly, nothing else**: $69 / $199 / $349 a
+  month (Enterprise quoted), free setup and data migration, free training and
+  onboarding, QuickBooks and Zapier listed as integrations. Never invent a
+  number.
+- **When you don't know, take the bridge:** *"I don't want to guess, an
+  Account Executive can confirm that on the demo."* That's honest and the
+  buyer respects it — Scripts 12 and 15 end on exactly that move.
+- **Never "most owners I talk to."** You haven't called other owners, and the
+  buyer cools when you pretend you have.
+
+### Arsenal coverage
+
+Every Arsenal row is reachable. Most case-study lines arm their own script's
+scenario (revealed as `Armed:` after the verdict). The rows with **no script
+of their own** ride as brief-level evidence in the buyer's ground truth:
+*Griffins Boxing* (grew revenue 30% in year one) for the "I'm in the middle of
+a class" brush-off and *Advantage Personal Training* (ISAAC churn reports,
+CAASI on the front desk) for the AI-hype question — both on `W1`; *Breathe*
+Hot Yoga (runs without a front desk, nearly doubled revenue) for "Honestly,
+we don't have that problem." on `W5`.
+
+---
+
 ## What it grades
 
 **Procore's five published criteria** (their exact scoring sheet):
@@ -347,8 +423,8 @@ the per-session view by session id).
 | `--voice` | Buyer TTS voice (SAPI name, or any part of one). Default: the profile's own voice. |
 | `--list-voices` | List installed Windows TTS voices and exit. |
 | `--llm` | LLM buyer mode: an OpenRouter-model prospect + RIQ briefs (needs `OPENROUTER_API_KEY`). |
-| `--brief` | LLM mode: persona brief id (A1..F2); default is a seeded pick. `--list-briefs` shows all. |
-| `--list-briefs` | LLM mode: list the 12 persona briefs and exit. |
+| `--brief` | LLM mode: persona brief id (A1..F2 or W1..W6); default is a seeded pick. `--list-briefs` shows all. |
+| `--list-briefs` | LLM mode: list all 18 persona briefs (12 AudienceView + 6 WellnessLiving) and exit. |
 | `--max-turns` | LLM mode: maximum buyer replies per call (default 16). |
 | `--llm-model` | LLM mode: OpenRouter chat model override (default `$OPENROUTER_MODEL`). |
 | `--llm-check` | LLM mode: verify the API key and that the configured chat/TTS models exist, then exit. |
