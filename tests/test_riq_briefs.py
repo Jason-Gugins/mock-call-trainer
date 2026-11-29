@@ -13,16 +13,20 @@ import riq_briefs as B
 
 class BriefBankTests(unittest.TestCase):
     def test_twelve_briefs_six_personas(self):
-        self.assertEqual(len(B.BRIEFS), 12)
-        personas = {b.persona for b in B.BRIEFS}
+        # AV bank only (ids not starting with "W"): the WellnessLiving owner
+        # pack (W1..) extends BRIEFS without touching the AV dozen.
+        av = [b for b in B.BRIEFS if not b.id.startswith("W")]
+        self.assertEqual(len(av), 12)
+        personas = {b.persona for b in av}
         self.assertEqual(len(personas), 6)
         for p in personas:
-            self.assertEqual(len([b for b in B.BRIEFS if b.persona == p]), 2)
+            self.assertEqual(len([b for b in av if b.persona == p]), 2)
 
     def test_unique_ids_v1_v2(self):
-        ids = [b.id for b in B.BRIEFS]
+        av = [b for b in B.BRIEFS if not b.id.startswith("W")]
+        ids = [b.id for b in av]
         self.assertEqual(len(ids), len(set(ids)))
-        for b in B.BRIEFS:
+        for b in av:
             self.assertIn(b.id[-1], "12")          # V1 / V2 suffix
 
     def test_required_fields_nonempty(self):

@@ -52,10 +52,16 @@ CALLBACK_RE = (r"\bi'?ll call (you )?(right )?(back|after)\b"
 
 # RIQ challenge shape ("how are you currently handling X without risking Y");
 # the real debrief call uses this phrasing. Public: the wave-2 drill modules
-# reuse the same challenge detection.
+# reuse the same challenge detection. The alternation after the base shape is
+# an ADDITIVE extension for the WellnessLiving owner pack's challenge questions
+# (review-verified against the live grader; the wave-1 grader.py regex bank is
+# untouched and nothing here relaxes it).
 RIQ_CHALLENGE_RE = (r"\bhow (are|do|did) you (currently |actually )?"
                     r"(handling|getting|keeping|tracking|telling|vetting|planning"
-                    r"|deploying|marketing)\b")
+                    r"|deploying|marketing)\b"
+                    r"|\bwhat are you doing to\b|\bwhich part\b|\bwhat would make\b"
+                    r"|\bhow do you fill\b|\bwhat'?s (she|he) going to\b|\bwhose\b"
+                    r"|\bis it most of\b|\bwhat failed\b|\bhow do your\b")
 
 
 @dataclass

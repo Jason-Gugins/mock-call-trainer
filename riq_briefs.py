@@ -13,6 +13,19 @@ from typing import Dict, List
 
 
 @dataclass
+class ObjectionScenario:
+    """One drill-pack conversation: where in the call it lives, the owner's
+    objection, and the case-study line that arms the caller's answer."""
+    id: str                # "W1-S1" style (brief id + script number)
+    position: str          # short key: full_call | after_opener | after_hook |
+                           # after_pain | after_price | mid_call | any_point | gate
+    setup: str             # the pack's "RIQ setup." line, verbatim
+    objection: str         # the underlined owner line, verbatim
+    evidence: str = ""     # Arsenal spoken line (business + one number), or ""
+    source: str = ""       # e.g. "Owner pack Script 4"
+
+
+@dataclass
 class RiqBrief:
     id: str                       # "A1" .. "F2" (V1/V2)
     persona: str                  # buyer first name
@@ -28,6 +41,9 @@ class RiqBrief:
     play: str                     # taxonomy / play from the persona table
     riq_terms: Dict[str, List[str]] = field(default_factory=dict)   # R/I regex banks
     source: str = ""              # playbook section, for maintenance
+    pack: str = ""                # "" = AV briefs; "wl" = WellnessLiving owner pack
+    evidence: List[str] = field(default_factory=list)   # brief-level Arsenal lines
+    scenarios: List[ObjectionScenario] = field(default_factory=list)
 
     @property
     def label(self) -> str:
@@ -401,6 +417,91 @@ BRIEFS: List[RiqBrief] = [
             "I": [r"new executive director|announcement|wishlist"],
         },
         source="AV §10 V2",
+    ),
+    RiqBrief(
+        id="W1",
+        persona="Sam",
+        title="Owner of a single-location gym",
+        company_desc=("a single-location gym or studio; still on the floor "
+                      "coaching between admin; speaks in headcount and dollars — "
+                      "filled classes, members who stay, no-shows, staff admin "
+                      "hours, and the monthly bill"),
+        external_trigger=("industry benchmarks put annual gym retention around "
+                          "two-thirds — the average gym replaces about a third "
+                          "of its members every year; boutique no-shows run 10 "
+                          "to 20 percent in group classes without a strict "
+                          "cancellation window"),
+        internal_signal=("the January challenge is already promoted — a "
+                         "seasonal signup wave is coming"),
+        challenge_hint=("fine on signups, or fine on how many are left by the "
+                        "summer? what are you doing to make sure the people who "
+                        "sign up this January are still members in the summer?"),
+        status_quo=("we're fine where we are — I'd have to check, I don't "
+                    "really track that; just this one location; a calendar and "
+                    "a spreadsheet, honestly"),
+        pains=[
+            "no-shows more than I'd like",
+            "I don't really track retention",
+            "bookings are a calendar and a spreadsheet",
+        ],
+        objections=[
+            "We're fine where we are, thanks.",
+            "Not interested.",
+            "I don't have time for this.",
+            "Is this a sales call? Because I don't take them.",
+        ],
+        pickup="Thirty seconds.",
+        play="Retention / The Benchmark Question",
+        riq_terms={
+            "R": [r"\bretention\b", r"\btwo.thirds\b", r"\ba third\b",
+                  r"\bno-?shows?\b", r"\bturns? over\b"],
+            "I": [r"\bjanuary\b", r"\bchallenge\b", r"\bsignups?\b",
+                  r"\bspreadsheet\b", r"\bcalendar\b"],
+        },
+        source="WellnessLiving Owner Objection Drill Pack §1-3 + Case-Study Master",
+        pack="wl",
+        evidence=[
+            "Griffins Boxing moved bookings to a branded app and grew revenue "
+            "30% in year one.",
+            "Advantage Personal Training uses ISAAC for churn reports and CAASI "
+            "on the front desk.",
+        ],
+        scenarios=[
+            ObjectionScenario(
+                id="W1-S1", position="full_call",
+                setup=("R, annual retention is about two-thirds. I, the January "
+                       "challenge is already promoted. Q, what are you doing to "
+                       "make sure the people who sign up this January are still "
+                       "members in the summer? The whole call, so the shape is "
+                       "on the page once."),
+                objection="We're fine where we are, thanks.",
+                evidence="",                       # the pack: no case study
+                source="Owner pack Script 1",      #  needed — the Q did the work
+            ),
+            ObjectionScenario(
+                id="W1-S2", position="after_opener",
+                setup=("After the opener, before the hook. No question has "
+                       "landed yet."),
+                objection="Not interested.",
+                evidence=("Advantage Personal Training grew 395% over nine "
+                          "years on this platform."),
+                source="Owner pack Script 2 + Arsenal",
+            ),
+            ObjectionScenario(
+                id="W1-S3", position="any_point",
+                setup="Any point in the call. The owner is between tasks.",
+                objection="I don't have time for this.",
+                evidence="",                       # Script 3's win is a booked
+                source="Owner pack Script 3",      #  callback — "Ask for Sam"
+            ),
+            ObjectionScenario(
+                id="W1-S11", position="after_opener",
+                setup="The first thing they say after your opener.",
+                objection="Is this a sales call? Because I don't take them.",
+                evidence="",                       # honesty is the only play
+                source="Owner pack Script 11",
+            ),
+        ],
     ),
 ]
 
