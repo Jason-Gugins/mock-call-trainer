@@ -9,10 +9,33 @@ round over round. Grading stays deterministic (grader.score_objection_shot
 verbatim, plus ack/question components for history); the LLM never touches the
 score.
 
+Drill-pack briefs (brief.scenarios, the WellnessLiving pack) drive the round
+source themselves: the scenario list in pack order, cycled from the top when
+reps exceed it. Each scenario round prints "CALL POSITION: {setup}" BEFORE
+the objection — print-only meta, never handed to speak_cue, so TTS never
+speaks it — and the react seam is called with setup=/position= kwargs so the
+LLM buyer knows where in the call it is (AV rounds keep the bare
+react(objection, round) call, so simple two-arg fakes keep working). After
+grading, the armed evidence line is revealed — "Armed: {evidence}", only when
+the scenario carries one — the pack's rehearse-then-check flow: respond
+first, then see the Arsenal line. The dead-API path works identically with
+scenarios (objection text stays local; only the reaction degrades).
+
 Degradation contract: any OpenRouterError in the reaction path is a silent
 skip — one one-time note, a session flag, and the drill finishes on pure local
 objections. It never falls back mid-drill to another brain, and a dead API
 never costs a rep.
+
+History (objection_llm_history.csv): one row per graded shot, with a
+`scenario` column (scenario id, or empty on AV rounds). The schema grew once
+(11 -> 12 fields); migration is PROACTIVE, not exception-driven — every
+append first reads the file's first line with csv.reader and, when it differs
+from the current fieldnames, rotates the whole file to
+objection_llm_history.csv.bak and starts fresh with the new header BEFORE the
+first append. (csv.DictWriter never reads the existing header, so a wider row
+appended under a narrower header succeeds SILENTLY — the stray value would
+land in DictReader's None restkey — so an exception-based migration would
+never fire.)
 
 Loop shape (mirrors objection.run_objection_session's injection style):
   - capture() -> (text, onset, froze) is the whole candidate side. In voice
@@ -23,7 +46,8 @@ Loop shape (mirrors objection.run_objection_session's injection style):
     inject fakes, run_live wires _make_react (provider-aware chat, zai ->
     chat_zai). The live callable carries a .provider attribute so the session
     can stamp each round's brain ("zai"/"openrouter") as actually used; any
-    round without a reaction stamps "local".
+    round without a reaction stamps "local". Scenario rounds additionally
+    pass setup= and position= (see above); AV rounds call it bare.
   - speak_cue(cue) prints + speaks every buyer line (objections AND reaction
     lines), exactly like the offline drill's speak_cue seam.
 """
@@ -54,6 +78,7 @@ SESSIONS = Path(os.environ.get("MOCKCALL_SESSIONS") or (ROOT / "sessions"))
 HISTORY_NAME = "objection_llm_history.csv"
 
 Capture = Callable[[], Tuple[str, Optional[float], bool]]
+# Scenario rounds may add setup=/position= kwargs; AV rounds call it bare.
 React = Callable[[str, int], Optional[str]]
 SpeakCue = Callable[[str], None]
 
@@ -74,11 +99,12 @@ class ObjectionLlmShot:
     onset: Optional[float]
     response_text: str
     brain: str = "local"     # "zai" | "openrouter" | "local" — as actually used
+    scenario: str = ""       # scenario id on drill-pack rounds, "" on AV rounds
 
 
 OBJECTION_LLM_HISTORY_FIELDS = ["session", "round", "brief", "difficulty",
                                 "objection", "ack", "question", "verdict",
-                                "onset", "response_text", "brain"]
+                                "onset", "response_text", "brain", "scenario"]
 
 
 # --------------------------------------------------------------------------
@@ -86,9 +112,11 @@ OBJECTION_LLM_HISTORY_FIELDS = ["session", "round", "brief", "difficulty",
 # --------------------------------------------------------------------------
 
 def objection_lines(rng: random.Random, brief, reps: int) -> List[str]:
-    """The local objection script: brief.objections + the shared BRUSH_OFFS,
-    seeded-shuffled, no repeats within a session. If reps exceed the pool the
-    seeded order cycles (it does not reshuffle mid-drill)."""
+    """The local objection script for AV briefs (no scenarios):
+    brief.objections + the shared BRUSH_OFFS, seeded-shuffled, no repeats
+    within a session. If reps exceed the pool the seeded order cycles (it does
+    not reshuffle mid-drill). Briefs WITH scenarios never reach this — their
+    scenario list is the round source (see run_objection_llm_session)."""
     pool = [o for o in (getattr(brief, "objections", None) or []) if o]
     pool += [b for b in BRUSH_OFFS if b not in pool]
     order = pool[:]
@@ -120,17 +148,32 @@ def run_objection_llm_session(
     """One round = local objection (printed/spoken via speak_cue) -> the
     candidate responds -> deterministic grade -> optional one-line LLM reaction
     -> cooling marker if the response was a pitch; the next objection proceeds
-    regardless. `difficulty` and `profile` are accepted for shape parity with
-    the offline drill; grading is deliberately difficulty-independent."""
+    regardless. Briefs with scenarios (the drill pack) take their rounds from
+    the scenario list in order, cycled from the top when reps exceed it; AV
+    briefs keep the seeded bare-objection pool, byte-identical. `difficulty`
+    and `profile` are accepted for shape parity with the offline drill;
+    grading is deliberately difficulty-independent."""
     rng = random.Random(seed)
     brief_id = getattr(brief, "id", "") or "brief"
-    lines = objection_lines(rng, brief, reps)
+    scen_list = list(getattr(brief, "scenarios", None) or [])
+    if scen_list:
+        # Drill-pack brief: the scenario list IS the round source, in pack
+        # order, cycled from the top when reps exceed it (the pack's drill
+        # order says run the gauntlet twice).
+        rounds = [(sc.objection, sc)
+                  for sc in (scen_list[i % len(scen_list)] for i in range(reps))]
+    else:
+        rounds = [(line, None) for line in objection_lines(rng, brief, reps)]
     provider = getattr(react, "provider", "") if react is not None else ""
     react_dead = False
     noted = False
     start = now()
     shots: List[ObjectionLlmShot] = []
-    for i, line in enumerate(lines, start=1):
+    for i, (line, scen) in enumerate(rounds, start=1):
+        if scen is not None:
+            # Print-only meta — deliberately NOT speak_cue, so voice mode
+            # never speaks the position setup.
+            print(f"CALL POSITION: {scen.setup}")
         speak_cue(line)
         text, onset, froze = capture()
         reflex, verdict = grader.score_objection_shot(text, onset, froze)
@@ -141,7 +184,14 @@ def run_objection_llm_session(
         reaction = None
         if react is not None and not react_dead:
             try:
-                reaction = (react(line, i) or "").strip() or None
+                if scen is not None:
+                    # Scenario rounds tell the buyer where in the call it is.
+                    reaction = (react(line, i, setup=scen.setup,
+                                      position=scen.position)
+                                or "").strip() or None
+                else:
+                    # AV rounds stay bare — two-arg fakes keep working.
+                    reaction = (react(line, i) or "").strip() or None
             except OpenRouterError:
                 # Silent skip: park the seam for the rest of the session and
                 # print the one-time note. The drill degrades to pure local
@@ -154,11 +204,16 @@ def run_objection_llm_session(
         shots.append(ObjectionLlmShot(
             round=i, brief=brief_id, objection=line, ack=ack, question=question,
             reflex=reflex, verdict=verdict, onset=onset, response_text=text,
+            scenario=scen.id if scen is not None else "",
             brain=(provider or "local") if reaction else "local"))
 
         extra = f"  {onset:.1f}s" if onset is not None else ""
         print(f"  [{i}] {verdict}  ack:{'Y' if ack else 'N'} "
               f"question:{'Y' if question else 'N'}{extra}")
+        if scen is not None and scen.evidence:
+            # Rehearse-then-check: the armed Arsenal line is revealed only
+            # after the response is graded.
+            print(f"Armed: {scen.evidence}")
         if reaction:
             speak_cue(reaction)
         if pitched:
@@ -170,10 +225,30 @@ def run_objection_llm_session(
 # History (append-only CSV; header on creation; SESSIONS honors MOCKCALL_SESSIONS)
 # --------------------------------------------------------------------------
 
+def _rotate_history_header(csv_path: Path) -> None:
+    """PROACTIVE schema migration, run before every append: read the file's
+    first line with csv.reader and, when it differs from the current
+    fieldnames, rotate the whole file to <name>.bak and start a fresh file
+    with the new header. This cannot be exception-driven: csv.DictWriter never
+    reads the existing header, so a wider row appended under a narrower header
+    succeeds SILENTLY (the stray value would land in DictReader's None
+    restkey) — no append ever raises on a header mismatch."""
+    if not csv_path.exists():
+        return
+    with csv_path.open("r", newline="", encoding="utf-8") as f:
+        header = next(csv.reader(f), None)
+    if header == OBJECTION_LLM_HISTORY_FIELDS:
+        return
+    csv_path.replace(csv_path.with_name(csv_path.name + ".bak"))
+    with csv_path.open("w", newline="", encoding="utf-8") as f:
+        csv.writer(f).writerow(OBJECTION_LLM_HISTORY_FIELDS)
+
+
 def append_objection_llm_history(csv_path: Path, session_id: str,
                                  shots: List[ObjectionLlmShot],
                                  difficulty: str = "normal") -> None:
     csv_path.parent.mkdir(parents=True, exist_ok=True)
+    _rotate_history_header(csv_path)      # proactive: BEFORE the first append
     new = not csv_path.exists()
     with csv_path.open("a", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=OBJECTION_LLM_HISTORY_FIELDS,
@@ -189,6 +264,7 @@ def append_objection_llm_history(csv_path: Path, session_id: str,
                 "question": "Y" if s.question else "N",
                 "verdict": s.verdict, "onset": onset,
                 "response_text": s.response_text, "brain": s.brain,
+                "scenario": s.scenario,
             })
 
 
@@ -212,12 +288,19 @@ def _make_react(brief, provider: str, model_used: str,
                 transport: Optional[Callable] = None) -> React:
     """The live LLM-reaction seam: provider-aware chat (zai -> the Z.ai Coding
     Plan endpoint, anything else -> OpenRouter). OpenRouterError is NOT caught
-    here — the session's silent-skip net owns it, so this stays a pure seam."""
+    here — the session's silent-skip net owns it, so this stays a pure seam.
+    Scenario rounds pass setup=/position= so the buyer prompt can say where in
+    the call the brush-off lives; bare calls (AV rounds, tests) render the
+    legacy prompt unchanged."""
     system = _react_system_prompt(brief)
 
-    def react(objection: str, rnd: int) -> Optional[str]:
+    def react(objection: str, rnd: int,
+              setup: str = "", position: str = "") -> Optional[str]:
+        where = (f"Where you are in the call ({position}): {setup}\n"
+                 if setup else "")
         messages = [{"role": "system", "content": system},
                     {"role": "user", "content":
+                     f"{where}"
                      f'Your brush-off (round {rnd}): "{objection}"\n'
                      "The caller just answered. React in one sentence, then "
                      "set up your next push."}]

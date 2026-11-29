@@ -23,6 +23,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import objection_llm
+import riq_briefs
 from openrouter_client import OpenRouterError
 
 GOOD = "Fair enough, what would it take for you to look?"
@@ -192,6 +193,267 @@ class ReactSeamTests(unittest.TestCase):
             reps=1, seed=2, brief=_brief(), difficulty="normal",
             capture=_capture([GOOD]), react=react)
         self.assertEqual(shots[0].brain, "local")
+
+
+class ScenarioSessionTests(unittest.TestCase):
+    """Drill-pack briefs carry scenarios: the session drives the scenario list
+    in pack order (cycled when reps exceed it) instead of the shuffled
+    bare-objection pool. W6's gauntlet is the fixture: G1-G5 chained."""
+
+    def setUp(self):
+        self.w6 = riq_briefs.get_brief("W6")
+        self.scen = list(self.w6.scenarios)
+        self.assertEqual([s.id for s in self.scen],
+                         ["W6-G1", "W6-G2", "W6-G3", "W6-G4", "W6-G5"])
+
+    def _run(self, reps, responses=None, speak_cue=None, react=None):
+        responses = responses if responses is not None else [GOOD] * reps
+        kw = {}
+        if speak_cue is not None:
+            kw["speak_cue"] = speak_cue
+        if react is not None:
+            kw["react"] = react
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            shots, _summary = objection_llm.run_objection_llm_session(
+                reps=reps, seed=5, brief=self.w6, difficulty="normal",
+                capture=_capture(responses), **kw)
+        return shots, buf.getvalue()
+
+    def test_reps_equal_to_scenario_count_fires_g1_to_g5_in_order(self):
+        shots, _out = self._run(5)
+        self.assertEqual([s.objection for s in shots],
+                         [s.objection for s in self.scen])
+        self.assertEqual([s.scenario for s in shots],
+                         [s.id for s in self.scen])
+        self.assertEqual([s.brief for s in shots], ["W6"] * 5)
+
+    def test_reps_beyond_scenarios_cycle_from_the_top(self):
+        shots, _out = self._run(7)
+        self.assertEqual([s.scenario for s in shots],
+                         [s.id for s in self.scen] + ["W6-G1", "W6-G2"])
+        self.assertEqual(shots[5].objection, shots[0].objection)  # G1 again
+        self.assertEqual(shots[6].objection, shots[1].objection)  # G2 again
+
+    def test_call_position_printed_before_the_objection_per_round(self):
+        # speak_cue mirrors the objection into stdout after the meta print, so
+        # the combined output pins the exact per-round order: position setup,
+        # objection (spoken cue), verdict, armed line where armed.
+        def speak_cue(cue):
+            print(f"CUE: {cue}")
+        _shots, out = self._run(5, speak_cue=speak_cue)
+        expected = []
+        for i, scen in enumerate(self.scen, start=1):
+            expected.append(f"CALL POSITION: {scen.setup}")
+            expected.append(f"CUE: {scen.objection}")
+            expected.append(f"  [{i}] HIT  ack:Y question:Y")
+            if scen.evidence:
+                expected.append(f"Armed: {scen.evidence}")
+        self.assertEqual([ln for ln in out.splitlines() if ln.strip()],
+                         expected)
+
+    def test_armed_revealed_only_when_evidence_is_armed(self):
+        _shots, out = self._run(5)
+        armed = [ln for ln in out.splitlines() if ln.startswith("Armed: ")]
+        self.assertEqual(armed, [f"Armed: {s.evidence}" for s in self.scen
+                                 if s.evidence])       # exactly G2, G3, G4
+        self.assertEqual(out.count("Armed:"), 3)       # never G1/G5 (no evidence)
+
+    def test_react_receives_setup_and_position_on_scenario_rounds(self):
+        calls = []
+
+        def react(objection, rnd, setup="", position=""):
+            calls.append((objection, rnd, setup, position))
+            return "Hmph."
+        react.provider = "zai"
+
+        shots, _out = self._run(2, react=react)
+        self.assertEqual([c[0] for c in calls],
+                         [s.objection for s in self.scen[:2]])
+        self.assertEqual([c[1] for c in calls], [1, 2])
+        self.assertEqual([c[2] for c in calls],
+                         [s.setup for s in self.scen[:2]])
+        self.assertEqual([c[3] for c in calls],
+                         [s.position for s in self.scen[:2]])
+        self.assertEqual([s.brain for s in shots], ["zai", "zai"])
+
+    def test_dead_api_with_scenarios_degrades_silently_and_stays_local(self):
+        def react(objection, rnd, setup="", position=""):
+            raise OpenRouterError("boom")
+        shots, out = self._run(3, react=react)
+        self.assertEqual([s.scenario for s in shots],
+                         [s.id for s in self.scen[:3]])   # the drill completes
+        self.assertEqual([s.brain for s in shots], ["local"] * 3)
+        self.assertEqual(out.count("reaction API is unreachable"), 1)
+        self.assertEqual(out.count("CALL POSITION:"), 3)  # meta still printed
+
+
+class MakeReactPromptTests(unittest.TestCase):
+    """_make_react's buyer prompt learns where in the call it is — only when
+    the session hands it a setup (scenario rounds); bare calls render the
+    legacy prompt unchanged."""
+
+    def test_setup_and_position_reach_the_buyer_prompt(self):
+        seen = {}
+
+        def transport(path, payload):
+            seen["messages"] = payload["messages"]
+            return {"choices": [{"message": {"content": "Fine."}}]}
+
+        w6 = riq_briefs.get_brief("W6")
+        react = objection_llm._make_react(w6, "zai", "glm-5.3-flash",
+                                          transport=transport)
+        scen = w6.scenarios[0]
+        react(scen.objection, 1, setup=scen.setup, position=scen.position)
+        user = seen["messages"][-1]["content"]
+        self.assertIn(f"Where you are in the call ({scen.position}): "
+                      f"{scen.setup}", user)
+        self.assertIn(f'Your brush-off (round 1): "{scen.objection}"', user)
+
+    def test_bare_call_keeps_the_legacy_buyer_prompt(self):
+        seen = {}
+
+        def transport(path, payload):
+            seen["messages"] = payload["messages"]
+            return {"choices": [{"message": {"content": "Fine."}}]}
+
+        a1 = riq_briefs.get_brief("A1")
+        react = objection_llm._make_react(a1, "zai", "glm-5.3-flash",
+                                          transport=transport)
+        line = a1.objections[0]
+        react(line, 2)                       # no setup/position kwargs
+        user = seen["messages"][-1]["content"]
+        self.assertIn(f'Your brush-off (round 2): "{line}"', user)
+        self.assertNotIn("Where you are in the call", user)
+
+
+class AvUnchangedTests(unittest.TestCase):
+    """AudienceView briefs carry no scenarios: the session keeps today's
+    shuffled bare-objection pool and the bare two-arg react call."""
+
+    def test_av_brief_uses_shuffled_pool_and_bare_two_arg_react(self):
+        a1 = riq_briefs.get_brief("A1")
+        self.assertEqual(a1.scenarios, [])           # fixture precondition
+
+        calls = []
+
+        def react(objection, rnd):                   # exactly (objection, rnd):
+            calls.append((objection, rnd))           # kwargs would TypeError
+            return "We're listening."
+        react.provider = "zai"
+
+        reps = 6
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            shots, _summary = objection_llm.run_objection_llm_session(
+                reps=reps, seed=9, brief=a1, difficulty="normal",
+                capture=_capture([GOOD] * reps), react=react)
+        out = buf.getvalue()
+        self.assertEqual(len(calls), reps)
+        self.assertEqual(out.count("CALL POSITION"), 0)  # no scenario meta
+        self.assertEqual(out.count("Armed:"), 0)
+        pool = set(a1.objections) | set(objection_llm.BRUSH_OFFS)
+        for s in shots:
+            self.assertIn(s.objection, pool)
+            self.assertEqual(s.scenario, "")
+        # seeded shuffle stays deterministic run over run
+        buf2 = io.StringIO()
+        with contextlib.redirect_stdout(buf2):
+            again, _s = objection_llm.run_objection_llm_session(
+                reps=reps, seed=9, brief=a1, difficulty="normal",
+                capture=_capture([GOOD] * reps), react=react)
+        self.assertEqual([s.objection for s in shots],
+                         [s.objection for s in again])
+
+
+class ScenarioHistoryTests(unittest.TestCase):
+    def _w6_shots(self, reps=5):
+        w6 = riq_briefs.get_brief("W6")
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            shots, _summary = objection_llm.run_objection_llm_session(
+                reps=reps, seed=1, brief=w6, difficulty="normal",
+                capture=_capture([GOOD] * reps))
+        return w6, shots
+
+    def test_history_rows_carry_the_scenario_id(self):
+        w6, shots = self._w6_shots()
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "objection_llm_history.csv"
+            objection_llm.append_objection_llm_history(path, "sess-w6", shots)
+            with path.open(encoding="utf-8") as f:
+                reader = csv.DictReader(f)
+                self.assertEqual(reader.fieldnames,
+                                 objection_llm.OBJECTION_LLM_HISTORY_FIELDS)
+                rows = list(reader)
+        self.assertEqual([r["scenario"] for r in rows],
+                         [s.id for s in w6.scenarios])
+        self.assertEqual([r["objection"] for r in rows],
+                         [s.objection for s in w6.scenarios])
+
+    def test_av_history_rows_carry_empty_scenario(self):
+        a1 = riq_briefs.get_brief("A1")
+        shots, _summary = objection_llm.run_objection_llm_session(
+            reps=2, seed=1, brief=a1, difficulty="normal",
+            capture=_capture([GOOD] * 2))
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "objection_llm_history.csv"
+            objection_llm.append_objection_llm_history(path, "sess-a1", shots)
+            with path.open(encoding="utf-8") as f:
+                rows = list(csv.DictReader(f))
+        self.assertEqual([r["scenario"] for r in rows], ["", ""])
+
+    def test_old_format_file_rotated_to_bak_before_the_first_append(self):
+        # PROACTIVE migration, pinned: the header is checked BEFORE appending
+        # (csv.DictWriter never reads the existing header, so a mismatched
+        # append succeeds SILENTLY — an append exception never fires, so the
+        # rotation cannot wait for one).
+        old_fields = objection_llm.OBJECTION_LLM_HISTORY_FIELDS[:-1]
+        self.assertEqual(len(old_fields), 11)        # the pre-scenario schema
+        _w6, shots = self._w6_shots(reps=1)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "objection_llm_history.csv"
+            with path.open("w", newline="", encoding="utf-8") as f:
+                w = csv.DictWriter(f, fieldnames=old_fields)
+                w.writeheader()
+                w.writerow({"session": "old-1", "round": "1", "brief": "A1",
+                            "difficulty": "normal",
+                            "objection": "we're all set on email",
+                            "ack": "Y", "question": "N", "verdict": "OK",
+                            "onset": "1.4", "response_text": "acknowledged",
+                            "brain": "zai"})
+            before = path.read_text(encoding="utf-8")
+
+            objection_llm.append_objection_llm_history(path, "sess-w6", shots)
+
+            bak = path.with_name(path.name + ".bak")
+            self.assertTrue(bak.exists())
+            self.assertEqual(bak.read_text(encoding="utf-8"), before)
+            with path.open(encoding="utf-8") as f:
+                reader = csv.DictReader(f)
+                self.assertEqual(reader.fieldnames,
+                                 objection_llm.OBJECTION_LLM_HISTORY_FIELDS)
+                rows = list(reader)
+        # fresh file carries ONLY the new rows — the rotation happened before
+        # the first append, and no row is ragged (no None restkey)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["session"], "sess-w6")
+        self.assertEqual(rows[0]["scenario"], "W6-G1")
+        for row in rows:
+            self.assertNotIn(None, row.values())
+
+    def test_current_format_file_is_never_rotated_again(self):
+        _w6, shots = self._w6_shots(reps=2)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "objection_llm_history.csv"
+            objection_llm.append_objection_llm_history(path, "sess-1", shots)
+            objection_llm.append_objection_llm_history(path, "sess-2", shots)
+            self.assertFalse(path.with_name(path.name + ".bak").exists())
+            with path.open(encoding="utf-8") as f:
+                reader = csv.DictReader(f)
+                rows = list(reader)
+        self.assertEqual([r["session"] for r in rows],
+                         ["sess-1", "sess-1", "sess-2", "sess-2"])
 
 
 class RunLiveTextModeTests(unittest.TestCase):
