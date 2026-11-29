@@ -515,7 +515,10 @@ class RunLiveTextModeTests(unittest.TestCase):
         inputs = iter([GOOD])                      # one answer, then EOF
 
         def fake_input(prompt=""):
-            return next(inputs)
+            try:
+                return next(inputs)
+            except StopIteration:
+                raise EOFError from None           # what real input() does on a dry pipe
 
         def dead_react_factory(brief, provider, model_used, transport=None):
             def react(objection, rnd, setup="", position=""):
