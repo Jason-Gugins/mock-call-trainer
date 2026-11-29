@@ -503,6 +503,146 @@ BRIEFS: List[RiqBrief] = [
             ),
         ],
     ),
+    RiqBrief(
+        id="W2",
+        persona="Leo",
+        title="Owner running Mindbody",
+        company_desc=("a gym or studio already running Mindbody — possibly on "
+                      "it for years; the staff know it and the schedule works, "
+                      "but reports and hand-anything are the friction"),
+        external_trigger=("industry benchmarks put annual gym retention around "
+                          "two-thirds — the average gym replaces about a third "
+                          "of its members every year; boutique no-shows run 10 "
+                          "to 20 percent in group classes without a strict "
+                          "cancellation window"),
+        internal_signal="they are running Mindbody — possibly just renewed",
+        challenge_hint=("which part of it still leaves your team doing things "
+                        "by hand? what would make next year cheaper to run "
+                        "than this one?"),
+        status_quo=("it works — honestly not much; but the reports take "
+                    "forever to run; and we just renewed, you're a year early"),
+        pains=[
+            "reports take forever to run",
+            "renewal locked us in until April",
+            "some things still done by hand",
+        ],
+        objections=[
+            "We already use Mindbody.",
+            "We just renewed with Mindbody. You're a year early.",
+            "We already use Mindbody. You're a year early.",
+            "It works, we're fine.",
+            "Ninety seconds, I've got a class.",
+        ],
+        pickup="This is Leo.",
+        play="Incumbent / The Sore-Spot Play",
+        riq_terms={
+            "R": [r"\bretention\b", r"\btwo.thirds\b", r"\ba third\b",
+                  r"\bno-?shows?\b", r"\bturns? over\b"],
+            "I": [r"\bmindbody\b", r"\brenew\w*\b", r"\bperfectmind\b",
+                  r"\bincumbent\b", r"\bapril\b"],
+        },
+        source="WellnessLiving Owner Objection Drill Pack §5-6 + Case-Study Master",
+        pack="wl",
+        evidence=[
+            "PeaceCore Studios ran Mindbody, then grew 488% in five years "
+            "after switching.",
+            "Advantage Personal Training grew 395% over nine years on this "
+            "platform.",
+            "Neaumix Fit scaled from 2 to 13 locations on one login and "
+            "boosted collections 20%.",
+            "WellnessLiving is much easier to use than Mindbody.",   # Leo's own quote
+        ],
+        scenarios=[
+            ObjectionScenario(
+                id="W2-S5", position="mid_call",
+                setup=("R, annual retention is about two-thirds. I, they are "
+                       "running Mindbody. Q, where does it still leave you "
+                       "doing things by hand?"),
+                objection="We already use Mindbody.",
+                evidence=("PeaceCore Studios ran Mindbody, then grew 488% in "
+                          "five years after switching."),
+                source="Owner pack Script 5 + Arsenal",
+            ),
+            ObjectionScenario(
+                id="W2-S6", position="mid_call",
+                setup=("R, annual retention is about two-thirds. I, a recent "
+                       "renewal. Q, what would make next year cheaper to run "
+                       "than this one?"),
+                objection="We just renewed with Mindbody. You're a year early.",
+                evidence="Neaumix Fit scaled from 2 to 13 locations on one login.",
+                source="Owner pack Script 6 + Arsenal",
+            ),
+        ],
+    ),
+    RiqBrief(
+        id="W3",
+        persona="Rosie",
+        title="Owner of a small studio",
+        company_desc=("a small studio — a handful of instructors, tight "
+                      "margins; tried software before and it went badly, so "
+                      "every vendor promise starts at zero trust"),
+        external_trigger=("industry benchmarks put annual gym retention around "
+                          "two-thirds — the average gym replaces about a third "
+                          "of its members every year; boutique no-shows run 10 "
+                          "to 20 percent in group classes without a strict "
+                          "cancellation window"),
+        internal_signal="a failed switch two years ago; a small team watching every dollar",
+        challenge_hint=("what failed, the software or the setup? what would it "
+                        "have to save you a month to be worth that?"),
+        status_quo=("the setup failed — nobody trained us and we gave up after "
+                    "a month; four instructors; two no-shows a month is what "
+                    "it would have to save"),
+        pains=[
+            "nobody trained us last time",
+            "migration quote wasn't small",
+            "$200 a month is a lot for us",
+        ],
+        objections=[
+            "We tried software like this two years ago. It was a disaster.",
+            "We tried software like this. It was a disaster.",
+            "We're a small studio. We can't afford software. How much is "
+            "this, anyway?",
+            "If this is another software pitch, we're done.",
+            "We can't afford software.",
+            "Fast — I've got clients.",
+        ],
+        pickup="This is Rosie.",
+        play="Switching / The Migration-Assurance Play",
+        riq_terms={
+            "R": [r"\bretention\b", r"\btwo.thirds\b", r"\ba third\b",
+                  r"\bno-?shows?\b", r"\bturns? over\b"],
+            "I": [r"\btried software\b", r"\bdisaster\b", r"\bmigration\b",
+                  r"\bafford\b", r"\bsmall studio\b", r"\btraining\b"],
+        },
+        source="WellnessLiving Owner Objection Drill Pack §7 + §12 + Case-Study Master",
+        pack="wl",
+        evidence=[
+            "PeaceCore's data, memberships and schedules were migrated for them.",
+            "Mississauga Fine Arts grew 75% once recurring payments replaced "
+            "chasing.",
+        ],
+        scenarios=[
+            ObjectionScenario(
+                id="W3-S12", position="any_point",
+                setup=("R, annual retention is about two-thirds. I, a failed "
+                       "switch two years ago. Q, what failed, the software or "
+                       "the setup?"),
+                objection="We tried software like this two years ago. It was a disaster.",
+                evidence=("PeaceCore's data, memberships and schedules were "
+                          "migrated for them."),
+                source="Owner pack Script 12 + Arsenal",
+            ),
+            ObjectionScenario(
+                id="W3-S7", position="after_pain",
+                setup="R, annual retention is about two-thirds. I, a small studio.",
+                objection=("We're a small studio. We can't afford software. "
+                           "How much is this, anyway?"),
+                evidence=("Mississauga Fine Arts grew 75% once recurring "
+                          "payments replaced chasing."),
+                source="Owner pack Script 7 + Arsenal",
+            ),
+        ],
+    ),
 ]
 
 
