@@ -134,6 +134,11 @@ def summarize_objection_llm(shots: List[ObjectionLlmShot], elapsed_s: float) -> 
             f"{n('SLOW')} SLOW, {n('MISS')} MISS)  elapsed {elapsed_s:.0f}s")
 
 
+class _DrillEOF(Exception):
+    """Raised by a text-mode capture when stdin runs dry: end the set
+    gracefully and persist the shots so far (mock_call's crash-safe contract)."""
+
+
 def run_objection_llm_session(
     reps: int,
     seed: Optional[int],
@@ -175,7 +180,14 @@ def run_objection_llm_session(
             # never speaks the position setup.
             print(f"CALL POSITION: {scen.setup}")
         speak_cue(line)
-        text, onset, froze = capture()
+        try:
+            text, onset, froze = capture()
+        except _DrillEOF:
+            # Dry pipe in text mode: the set is over, not crashed. The shots
+            # so far return normally and run_live persists them (the same
+            # graceful-EOF contract mock_call.run_call uses).
+            print("\n  No more answers (dry pipe) -- saving what you ran.\n")
+            break
         reflex, verdict = grader.score_objection_shot(text, onset, froze)
         ack = grader.is_acknowledged(text)
         question = grader.has_question(text)
@@ -393,17 +405,17 @@ def run_live(args, transport: Optional[Callable] = None) -> None:
             initial_prompt=profile.whisper_primer)
         print(f"  Wear headphones so the mic doesn't pick up {brief.persona}'s voice.")
 
-    # Dial gate: reading the setup is free. Calibration + the whisper model
-    # load happen after ENTER, so transcription isn't cold on round 1.
-    try:
-        input("  Press ENTER to start... ")
-    except KeyboardInterrupt:
-        print("\n\n  Drill abandoned before it started.\n")
-        sys.exit(130)
-    except EOFError:
-        print("\n\n  No input (dry pipe). Drill never started.\n")
-        sys.exit(130)
+    # Dial gate: voice mode only — in text mode the piped script IS the input,
+    # and an ENTER prompt here would silently swallow its first line.
     if not text_mode:
+        try:
+            input("  Press ENTER to start... ")
+        except KeyboardInterrupt:
+            print("\n\n  Drill abandoned before it started.\n")
+            sys.exit(130)
+        except EOFError:
+            print("\n\n  No input (dry pipe). Drill never started.\n")
+            sys.exit(130)
         recorder.calibrate()
         transcriber._load()
     print()
@@ -417,7 +429,10 @@ def run_live(args, transport: Optional[Callable] = None) -> None:
 
     def capture():
         if text_mode:
-            said = input("YOU> ").strip()
+            try:
+                said = input("YOU> ").strip()
+            except EOFError:
+                raise _DrillEOF from None     # dry pipe: end the set gracefully
             return said, None, not said
         # The ready gate: thinking time before arming is free — the recorder
         # measures onset from when the mic opens, not from when the buyer

@@ -461,7 +461,7 @@ class RunLiveTextModeTests(unittest.TestCase):
         # Voice path not tested (audio libs); this runs the real run_live in
         # --text mode with a dead reaction API to prove the whole live wiring:
         # banner, session, summary, one-time note, history into temp SESSIONS.
-        inputs = iter(["", GOOD, GOOD, GOOD])      # ENTER, then 3 responses
+        inputs = iter([GOOD, GOOD, GOOD])          # 3 responses (dial gate is voice-only)
 
         def fake_input(prompt=""):
             return next(inputs)
@@ -508,6 +508,43 @@ class RunLiveTextModeTests(unittest.TestCase):
         self.assertEqual(row["onset"], "")         # text mode: no clock
         self.assertEqual(row["response_text"], GOOD)
         self.assertEqual(row["brain"], "local")
+
+    def test_dry_pipe_mid_drill_saves_history(self):
+        # Text mode with a piped script that runs dry MID-drill: no traceback,
+        # the partial set persists (the graceful-EOF contract mock_call uses).
+        inputs = iter([GOOD])                      # one answer, then EOF
+
+        def fake_input(prompt=""):
+            return next(inputs)
+
+        def dead_react_factory(brief, provider, model_used, transport=None):
+            def react(objection, rnd, setup="", position=""):
+                # Scenario rounds (W6) pass setup=/position=; accept them.
+                raise OpenRouterError("boom")
+            react.provider = provider
+            return react
+
+        args = types.SimpleNamespace(brief="W6", difficulty="normal", reps=5,
+                                     seed=7, text=True, profile="generic_saas",
+                                     buyer_provider="", llm_model=None)
+        with tempfile.TemporaryDirectory() as tmp:
+            old = objection_llm.SESSIONS
+            objection_llm.SESSIONS = Path(tmp)
+            try:
+                with contextlib.redirect_stdout(io.StringIO()) as buf, \
+                        mock.patch("builtins.input", fake_input), \
+                        mock.patch.object(objection_llm, "_make_react",
+                                          dead_react_factory):
+                    objection_llm.run_live(args)   # must NOT raise
+            finally:
+                objection_llm.SESSIONS = old
+            out = buf.getvalue()
+            self.assertIn("dry pipe", out)
+            csv_path = Path(tmp) / "objection_llm_history.csv"
+            with csv_path.open(encoding="utf-8") as f:
+                rows = list(csv.DictReader(f))
+        self.assertEqual(len(rows), 1)             # the answered round only
+        self.assertEqual(rows[0]["scenario"], "W6-G1")
 
 
 if __name__ == "__main__":
