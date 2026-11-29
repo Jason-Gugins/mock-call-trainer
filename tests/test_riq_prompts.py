@@ -51,6 +51,45 @@ class SystemPromptTests(unittest.TestCase):
             P.build_system_prompt(self.brief, difficulty="furious")
 
 
+class GroundTruthAddendumTests(unittest.TestCase):
+    """Buyer-brain addendum (riq_briefs.buyer_addendum) injection, Task 6."""
+
+    def setUp(self):
+        self.wl = B.get_brief("W3")
+        self.av = B.get_brief("A1")
+        self.addendum = B.buyer_addendum(self.wl)
+
+    def test_wellness_addendum_injected_with_needles(self):
+        sys = P.build_system_prompt(self.wl, "normal",
+                                    extra_context=self.addendum)
+        for needle in ("$69", "Account Executive can confirm",
+                       "most owners I talk to"):
+            self.assertIn(needle, sys)
+        self.assertIn("## Ground truth for this call", sys)
+        self.assertIn(self.addendum, sys)   # whole block, verbatim
+
+    def test_addendum_sits_after_rules_before_output_format(self):
+        sys = P.build_system_prompt(self.wl, "normal",
+                                    extra_context=self.addendum)
+        head = sys.index("## Ground truth for this call")
+        self.assertGreater(head, sys.index("skeptical but fair"))
+        self.assertLess(head, sys.index("## Output format"))
+
+    def test_av_prompt_byte_identical_when_extra_context_empty(self):
+        base = P.build_system_prompt(self.av, "normal")
+        self.assertEqual(base,
+                         P.build_system_prompt(self.av, "normal",
+                                               extra_context=""))
+        self.assertNotIn("## Ground truth for this call", base)
+
+    def test_default_extra_context_renders_prompt_unchanged(self):
+        base = P.build_system_prompt(self.wl, "normal")
+        self.assertEqual(base,
+                         P.build_system_prompt(self.wl, "normal",
+                                               extra_context=""))
+        self.assertNotIn("## Ground truth for this call", base)
+
+
 class TurnMessageTests(unittest.TestCase):
     def test_turn_message_carries_candidate_words_and_state(self):
         msg = P.build_turn_message("How are you handling list cleanup today?",

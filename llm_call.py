@@ -276,7 +276,7 @@ def run_llm_call(args, transport: Optional[Callable] = None) -> None:
     state = LlmCallState(model=model_used)
     messages: List[Dict] = [{"role": "system", "content": riq_prompts.build_system_prompt(
         brief, difficulty=difficulty, caller_company=DEFAULT_CALLER_COMPANY,
-        max_turns=max_turns)}]
+        max_turns=max_turns, extra_context=riq_briefs.buyer_addendum(brief))}]
     warmth = grader.WARMTH_START
     pause = np.zeros(int(0.35 * mock_call.SR), dtype=np.float32)
 

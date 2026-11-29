@@ -104,18 +104,28 @@ R/I/Q, or anything about being a language model. You are {persona}. Go."""
 
 def build_system_prompt(brief, difficulty: str, caller: str = "Jason",
                         caller_company: str = "AudienceView",
-                        max_turns: int = 16) -> str:
+                        max_turns: int = 16, extra_context: str = "") -> str:
     if difficulty not in DIFFICULTY_RULES:
         raise ValueError(f"unknown difficulty {difficulty!r}")
     objection_seed = (brief.objections[0] if brief.objections
                       else "we already handle this")
-    return MASTER_TEMPLATE.format(
+    prompt = MASTER_TEMPLATE.format(
         persona=brief.persona, title=brief.title, company_desc=brief.company_desc,
         caller=caller, caller_company=caller_company,
         external_trigger=brief.external_trigger, internal_signal=brief.internal_signal,
         status_quo=brief.status_quo, objection_seed=objection_seed,
         pains="; ".join(brief.pains), objections="; ".join(brief.objections),
         difficulty_rules=DIFFICULTY_RULES[difficulty], max_turns=max_turns)
+    if extra_context:
+        # Conditional insertion at the seam between the behavior rules
+        # ("10. {difficulty_rules}") and the output-format section, so the
+        # "## Ground truth for this call" header exists only when there is
+        # ground truth; with no addendum the prompt renders byte-identically.
+        marker = "## Output format"
+        head, _sep, tail = prompt.partition(marker)
+        prompt = (head + "## Ground truth for this call\n" + extra_context
+                  + "\n\n" + marker + tail)
+    return prompt
 
 
 def build_turn_message(candidate_text: str, warmth: int, turn: int,
