@@ -796,6 +796,98 @@ BRIEFS: List[RiqBrief] = [
             ),
         ],
     ),
+    RiqBrief(
+        id="W6",
+        persona="Sam",
+        title="Owner, five objections chained",
+        company_desc=("one call, five objections chained — each answered in "
+                      "one acknowledgement and one question, then their "
+                      "words, then one clear next step"),
+        external_trigger=("industry benchmarks put annual gym retention around "
+                          "two-thirds — the average gym replaces about a third "
+                          "of its members every year; boutique no-shows run 10 "
+                          "to 20 percent in group classes without a strict "
+                          "cancellation window"),
+        internal_signal=("the whole objection grid fired in one call — five "
+                         "objections, one after another"),
+        challenge_hint=("keep the one-breath shape all five times — one "
+                        "acknowledgement, one question, their words, one "
+                        "clear next step"),
+        status_quo=("I'm going to fire everything at this caller — if they "
+                    "hold the shape and don't bluff, they get Tuesday"),
+        pains=[
+            "five staff and no patience for double entry",
+            "price has to clear a small studio's margin",
+            "one more hard sell and the call is over",
+        ],
+        objections=[
+            "Not interested.",
+            "Mindbody handles all that.",
+            "Honestly, nothing. And how much is this, anyway?",
+            "Five. Does it talk to QuickBooks? I'm not doing double entry "
+            "again.",
+            "...Tuesday. If it's a hard sell, we're done.",
+        ],
+        pickup="Not interested.",
+        play="Gauntlet / One Breath Per Objection",
+        riq_terms={
+            "R": [r"\bretention\b", r"\btwo.thirds\b", r"\ba third\b",
+                  r"\bno-?shows?\b", r"\bturns? over\b"],
+            "I": [r"\bjanuary\b", r"\bchallenge\b", r"\bsignups?\b",
+                  r"\bspreadsheet\b", r"\bcalendar\b",
+                  r"\bmindbody\b", r"\brenew\w*\b", r"\bperfectmind\b",
+                  r"\bincumbent\b", r"\bapril\b",
+                  r"\btried software\b", r"\bdisaster\b", r"\bmigration\b",
+                  r"\bafford\b", r"\bsmall studio\b", r"\btraining\b"],
+        },
+        source="WellnessLiving Owner Objection Drill Pack §15 + §4 + Case-Study Master",
+        pack="wl",
+        scenarios=[
+            ObjectionScenario(
+                id="W6-G1", position="after_opener",
+                setup=("Any of the above. Five objections in one call, each "
+                       "answered in one breath."),
+                objection="Not interested.",
+                evidence="",
+                source="Owner pack Script 15",
+            ),
+            ObjectionScenario(
+                id="W6-G2", position="after_hook",
+                setup=("Any of the above. Five objections in one call, each "
+                       "answered in one breath."),
+                objection="Mindbody handles all that.",
+                evidence=("PeaceCore Studios ran Mindbody, then grew 488% in "
+                          "five years after switching."),
+                source="Owner pack Script 15",
+            ),
+            ObjectionScenario(
+                id="W6-G3", position="after_price",
+                setup=("Any of the above. Five objections in one call, each "
+                       "answered in one breath."),
+                objection="Honestly, nothing. And how much is this, anyway?",
+                evidence="The site lists plans from $69 a month.",
+                source="Owner pack Script 15",
+            ),
+            ObjectionScenario(
+                id="W6-G4", position="mid_call",
+                setup=("Any of the above. Five objections in one call, each "
+                       "answered in one breath."),
+                objection=("Five. Does it talk to QuickBooks? I'm not doing "
+                           "double entry again."),
+                evidence=("QuickBooks and Zapier are listed integrations, "
+                          "over 5,000 apps through Zapier."),
+                source="Owner pack Script 15",
+            ),
+            ObjectionScenario(
+                id="W6-G5", position="any_point",
+                setup=("Any of the above. Five objections in one call, each "
+                       "answered in one breath."),
+                objection="...Tuesday. If it's a hard sell, we're done.",
+                evidence="",
+                source="Owner pack Script 15",
+            ),
+        ],
+    ),
 ]
 
 
@@ -808,3 +900,64 @@ def get_brief(brief_id: str) -> RiqBrief:
 
 def list_briefs() -> List[str]:
     return [b.id for b in BRIEFS]
+
+
+# --- WellnessLiving ground truth (owner pack Evidence Bank §4, verbatim).
+# State these exactly, nothing else — they are the buyer's side of the drill.
+
+WL_FACTS = {
+    "scale": "Trusted by over 10,000 gyms, yoga studios, and spas worldwide",
+    "starter": ("$69 a month billed monthly, $62 billed annually. Booking for "
+                "classes and appointments, the client app, the staff app, card "
+                "processing, email and text notifications, one staff member, "
+                "free data migration"),
+    "business": ("$199 a month. Unlimited staff, rewards and loyalty, events "
+                 "scheduling, email and text marketing, lead management"),
+    "businesspro": "$349 a month. Adds the client app under the business's own brand",
+    "enterprise": ("quoted. A parent or head-office account, a dedicated "
+                   "account manager, reporting across locations, visits across "
+                   "locations"),
+    "switching": ("Switching Is Simple with FREE Setup and Data Migration "
+                  "(memberships, passes, payment history, schedules)"),
+    "training": ("free training and onboarding — a kick-off call and two "
+                 "one-hour training sessions"),
+    "integrations": "QuickBooks and Zapier are listed among the integrations",
+    "retention": ("annual retention is about two-thirds — about a third of the "
+                  "book turns over"),
+    "noshow": ("no-shows run 10 to 20 percent in group classes at boutique "
+               "studios without a strict cancellation window"),
+}
+
+WL_BRIDGE = ("I don't want to guess, an Account Executive can confirm that "
+             "on the demo.")
+
+WL_NOT_CLAIMABLE = ("contract length or cancellation terms; a free trial; how long "
+                    "a switch takes beyond the onboarding described; any unlisted "
+                    "integration; exact pricing for one specific business")
+
+
+def buyer_addendum(brief: RiqBrief) -> str:
+    """Buyer-brain addendum for the buyer system prompt: which caller claims
+    are real and citable, per the owner pack's Evidence Bank rules.  Returns
+    "" for every non-wl pack.  (Prompt wiring lands in a later task.)"""
+    if brief.pack != "wl":
+        return ""
+    return (
+        "WellnessLiving ground truth for this buyer (owner pack Evidence "
+        "Bank):\n"
+        "- The facts in this bank are company-published and REAL — the site "
+        "lists plans from $69 a month — so a caller stating them is not "
+        "bluffing; a caller citing a case-study number lands it \"from your "
+        "own case studies\".\n"
+        "- An uncited \"most owners I talk to\" cools you (they haven't "
+        "called other owners).\n"
+        "- \"I don't want to guess — an Account Executive can confirm that "
+        "on the demo.\" is honest and you respect it (Scripts 12/15 end on "
+        "it).\n"
+        "- If you challenge a number's source and they answer honestly "
+        "(\"industry roundups, treat it as rough\"), accept and move on "
+        "(Script 14).\n"
+        "- When the same no comes back a second time, a caller who takes it "
+        "and leaves a clean exit played it right — don't punish the missing "
+        "question."
+    )

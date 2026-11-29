@@ -1,4 +1,5 @@
-"""WellnessLiving briefs: schema extension + W1-W5, full RIQ, pack-faithful."""
+"""WellnessLiving briefs: schema extension + W1-W6, evidence bank, buyer
+addendum — full RIQ, pack-faithful."""
 from __future__ import annotations
 
 import re
@@ -440,6 +441,166 @@ class W5Tests(unittest.TestCase):
                      "Honestly, we don't have that problem.",
                      "I've got a class in five."):
             self.assertIn(line, self.w5.objections)
+
+
+class W6Tests(unittest.TestCase):
+    """W6 — The Gauntlet: Script 15's five objections chained into one call,
+    each answered in one acknowledgement and one question, then their words,
+    then one clear next step."""
+
+    def setUp(self):
+        self.w6 = B.get_brief("W6")
+
+    def test_identity_and_pack(self):
+        self.assertEqual(self.w6.pack, "wl")
+        self.assertEqual(self.w6.persona, "Sam")
+        self.assertEqual(self.w6.title, "Owner, five objections chained")
+        self.assertEqual(self.w6.play, "Gauntlet / One Breath Per Objection")
+        self.assertIn("five objections chained", self.w6.company_desc)
+        # The gauntlet opens on the brush-off: pickup is the normal "Not
+        # interested.", and G1 chains from it.
+        self.assertEqual(self.w6.pickup, "Not interested.")
+
+    def test_riq_terms_are_the_union_of_w1_w2_w3(self):
+        w1, w2, w3 = B.get_brief("W1"), B.get_brief("W2"), B.get_brief("W3")
+        for bank in ("R", "I"):
+            union = (set(w1.riq_terms[bank]) | set(w2.riq_terms[bank])
+                     | set(w3.riq_terms[bank]))
+            self.assertEqual(set(self.w6.riq_terms[bank]), union)
+            for p in self.w6.riq_terms[bank]:
+                re.compile(p)
+
+    def test_gauntlet_chain_in_order_verbatim(self):
+        # Script 15's chain, IN ORDER — the drill is the sequence.
+        chain = [(s.id, s.position, s.objection) for s in self.w6.scenarios]
+        self.assertEqual(
+            chain,
+            [
+                ("W6-G1", "after_opener", "Not interested."),
+                ("W6-G2", "after_hook", "Mindbody handles all that."),
+                ("W6-G3", "after_price",
+                 "Honestly, nothing. And how much is this, anyway?"),
+                ("W6-G4", "mid_call",
+                 "Five. Does it talk to QuickBooks? I'm not doing double "
+                 "entry again."),
+                ("W6-G5", "any_point",
+                 "...Tuesday. If it's a hard sell, we're done."),
+            ],
+        )
+
+    def test_gauntlet_setups_are_chained(self):
+        for s in self.w6.scenarios:
+            self.assertEqual(
+                s.setup,
+                "Any of the above. Five objections in one call, each "
+                "answered in one breath.")
+        self.assertEqual(self.w6.scenarios[0].source, "Owner pack Script 15")
+
+    def test_gauntlet_evidence_arming(self):
+        by_id = {s.id: s for s in self.w6.scenarios}
+        self.assertEqual(by_id["W6-G1"].evidence, "")   # the opener: no stat
+        self.assertEqual(
+            by_id["W6-G2"].evidence,
+            "PeaceCore Studios ran Mindbody, then grew 488% in five years "
+            "after switching.")
+        # G3: Script 15's real-number answer — a pricing-page fact, labeled
+        # as such ("The site lists…"), not a case study.
+        self.assertEqual(by_id["W6-G3"].evidence,
+                         "The site lists plans from $69 a month.")
+        # G4: Master §3 sound-bite, same pricing-page labeling + the
+        # AE-confirmation limit.
+        self.assertEqual(
+            by_id["W6-G4"].evidence,
+            "QuickBooks and Zapier are listed integrations, over 5,000 apps "
+            "through Zapier.")
+        # G5: the close takes the owner's condition and makes it the terms.
+        self.assertEqual(by_id["W6-G5"].evidence, "")
+
+    def test_gauntlet_five_staff_is_load_bearing(self):
+        # Review-corrected: G4's leading "Five." is verbatim — the close
+        # ("So you've got five staff and you're on Mindbody") needs it.
+        g4 = next(s for s in self.w6.scenarios if s.id == "W6-G4")
+        self.assertTrue(g4.objection.startswith("Five."))
+
+    def test_evidence_lines_sayable_in_one_breath(self):
+        # Arsenal rule: business name + one number, <=15 spoken words.
+        for s in self.w6.scenarios:
+            if s.evidence:
+                self.assertLessEqual(len(s.evidence.split()), 15, s.id)
+
+
+class EvidenceBankTests(unittest.TestCase):
+    """The owner pack's Evidence Bank §4, verbatim, as module constants."""
+
+    def test_wl_facts_verbatim(self):
+        self.assertEqual(
+            B.WL_FACTS,
+            {
+                "scale": "Trusted by over 10,000 gyms, yoga studios, and "
+                         "spas worldwide",
+                "starter": "$69 a month billed monthly, $62 billed annually. "
+                           "Booking for classes and appointments, the client "
+                           "app, the staff app, card processing, email and "
+                           "text notifications, one staff member, free data "
+                           "migration",
+                "business": "$199 a month. Unlimited staff, rewards and "
+                            "loyalty, events scheduling, email and text "
+                            "marketing, lead management",
+                "businesspro": "$349 a month. Adds the client app under the "
+                               "business's own brand",
+                "enterprise": "quoted. A parent or head-office account, a "
+                              "dedicated account manager, reporting across "
+                              "locations, visits across locations",
+                "switching": "Switching Is Simple with FREE Setup and Data "
+                             "Migration (memberships, passes, payment "
+                             "history, schedules)",
+                "training": "free training and onboarding — a kick-off call "
+                            "and two one-hour training sessions",
+                "integrations": "QuickBooks and Zapier are listed among the "
+                                "integrations",
+                "retention": "annual retention is about two-thirds — about a "
+                             "third of the book turns over",
+                "noshow": "no-shows run 10 to 20 percent in group classes at "
+                          "boutique studios without a strict cancellation "
+                          "window",
+            },
+        )
+
+    def test_wl_bridge_verbatim(self):
+        # The pack's comma punctuation: the caller defers, doesn't bluff.
+        self.assertEqual(
+            B.WL_BRIDGE,
+            "I don't want to guess, an Account Executive can confirm that "
+            "on the demo.")
+
+    def test_wl_not_claimable_verbatim(self):
+        self.assertEqual(
+            B.WL_NOT_CLAIMABLE,
+            "contract length or cancellation terms; a free trial; how long "
+            "a switch takes beyond the onboarding described; any unlisted "
+            "integration; exact pricing for one specific business")
+
+
+class BuyerAddendumTests(unittest.TestCase):
+    """buyer_addendum: wl-only ground truth for the buyer system prompt."""
+
+    def test_av_briefs_get_no_addendum(self):
+        self.assertEqual(B.buyer_addendum(B.get_brief("A1")), "")
+
+    def test_wl_briefs_get_the_addendum(self):
+        add = B.buyer_addendum(B.get_brief("W3"))
+        self.assertIn("$69", add)
+        self.assertIn("Account Executive", add)
+        self.assertIn("most owners", add)
+
+    def test_addendum_carries_the_five_pack_rules(self):
+        add = B.buyer_addendum(B.get_brief("W6"))
+        self.assertIn("not bluffing", add)                # facts are REAL
+        self.assertIn("from your own case studies", add)  # citations land
+        self.assertIn("most owners", add)                 # uncited: cools you
+        self.assertIn("Account Executive", add)           # bridge respected
+        self.assertIn("industry roundups", add)           # honest sourcing OK
+        self.assertIn("clean exit", add)                  # 2nd no: exit right
 
 
 if __name__ == "__main__":
