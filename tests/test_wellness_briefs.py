@@ -1,4 +1,4 @@
-"""WellnessLiving briefs: schema extension + W1-W3, full RIQ, pack-faithful."""
+"""WellnessLiving briefs: schema extension + W1-W5, full RIQ, pack-faithful."""
 from __future__ import annotations
 
 import re
@@ -256,6 +256,190 @@ class W3Tests(unittest.TestCase):
                      "We can't afford software.",
                      "Fast — I've got clients."):
             self.assertIn(line, self.w3.objections)
+
+
+class W4Tests(unittest.TestCase):
+    """W4 — The Gatekeepers: a partner, a manager, or a front desk between
+    you and the owner — answered by multi-threading, not by a stat."""
+
+    def setUp(self):
+        self.w4 = B.get_brief("W4")
+
+    def test_identity_and_riq_terms(self):
+        self.assertEqual(self.w4.pack, "wl")
+        self.assertEqual(self.w4.persona, "Priya")   # Script 10 names the owner
+        self.assertEqual(self.w4.title, "Studio owner behind a gatekeeper")
+        self.assertEqual(self.w4.play, "Champion / The Multi-Thread Play")
+        self.assertIn("retention", " ".join(self.w4.riq_terms["R"]))
+        self.assertIn("what's she going to want to know first?",
+                      self.w4.challenge_hint)
+        for p in self.w4.riq_terms["R"] + self.w4.riq_terms["I"]:
+            re.compile(p)
+
+    def test_gatekeeper_riq_terms_bank(self):
+        joined = " ".join(self.w4.riq_terms["I"])
+        for needle in ("partner", "manager", "front desk", "owner", "dana"):
+            self.assertIn(needle, joined)
+
+    def test_dana_is_the_manager_never_the_persona(self):
+        # Dana is Script 9's manager: she lives in the status quo admissions
+        # and the I-term bank, never as the brief's persona.
+        self.assertIn("Dana handles the software", self.w4.status_quo)
+        self.assertIsNotNone(re.search(r"\bdana\b", self.w4.status_quo.lower()))
+        self.assertNotEqual(self.w4.persona, "Dana")
+
+    def test_scenarios_scripts_8_9_10_verbatim(self):
+        by_id = {s.id: s for s in self.w4.scenarios}
+        self.assertEqual(set(by_id), {"W4-S8", "W4-S9", "W4-S10"})
+        s8 = by_id["W4-S8"]
+        self.assertEqual(s8.position, "after_price")
+        self.assertEqual(
+            s8.setup,
+            "After the question, once price has come up. I, a co-owner who "
+            "controls the money.")
+        self.assertEqual(
+            s8.objection,
+            "I'd have to run it by my business partner. She handles the money.")
+        self.assertEqual(s8.evidence, "")   # the play is multi-threading, not a stat
+        self.assertEqual(s8.source, "Owner pack Script 8")
+        s9 = by_id["W4-S9"]
+        self.assertEqual(s9.position, "mid_call")
+        self.assertEqual(
+            s9.setup,
+            "R, annual retention is about two-thirds. I, the owner has a "
+            "manager. Q, how many members haven't been in for a month?")
+        self.assertEqual(
+            s9.objection,
+            "My manager handles all of that. I don't get involved in the "
+            "software.")
+        self.assertEqual(
+            s9.evidence,
+            "Karaté Sportif grew to 10,000 students across 42 locations.")
+        self.assertEqual(s9.source, "Owner pack Script 9 + Arsenal")
+        s10 = by_id["W4-S10"]
+        self.assertEqual(s10.position, "gate")
+        self.assertEqual(s10.setup, "You asked for the owner and got the front desk.")
+        self.assertEqual(s10.objection, "I'm not the owner, I just run the front desk.")
+        self.assertEqual(s10.evidence, "")   # the champion asks to be included
+        self.assertEqual(s10.source, "Owner pack Script 10")
+
+    def test_evidence_lines_sayable_in_one_breath(self):
+        # Arsenal rule: business name + one number, <=15 spoken words.
+        for s in self.w4.scenarios:
+            if s.evidence:
+                self.assertLessEqual(len(s.evidence.split()), 15, s.id)
+
+    def test_pickup_lines_are_the_pack_openers(self):
+        self.assertEqual(self.w4.pickup, "This is Priya.")
+        for line in ("I don't take sales calls.",
+                     "My manager handles all of that.",
+                     "Make it quick, I'm mid-class."):
+            self.assertIn(line, self.w4.objections)
+
+
+class W5Tests(unittest.TestCase):
+    """W5 — The Boutique Pushback: 'your numbers don't apply' and app-refusing
+    members, answered with honest sourcing instead of a bigger statistic."""
+
+    def setUp(self):
+        self.w5 = B.get_brief("W5")
+
+    def test_identity_and_riq_terms(self):
+        self.assertEqual(self.w5.pack, "wl")
+        self.assertEqual(self.w5.persona, "Deb")     # fresh name; no AV collision
+        self.assertEqual(self.w5.title, "Owner of a small boutique studio")
+        self.assertEqual(self.w5.play, "Boutique / The Honest-Sourcing Play")
+        self.assertIn("retention", " ".join(self.w5.riq_terms["R"]))
+        self.assertIn(r"\bno-?shows?\b", self.w5.riq_terms["R"])   # benchmark
+        self.assertIn("when someone cancels at the last minute, how do you "
+                      "fill that spot?", self.w5.challenge_hint)
+        for p in self.w5.riq_terms["R"] + self.w5.riq_terms["I"]:
+            re.compile(p)
+
+    def test_honest_sourcing_lives_in_the_r_text(self):
+        # Script 14's honest answer ("industry roundups, not a study I can
+        # name, so treat it as rough") is caller behavior — the buyer-facing
+        # framing must live in the R text the buyer sees.
+        self.assertIn("industry roundups", self.w5.external_trigger)
+        self.assertIn("not a named study", self.w5.external_trigger)
+
+    def test_boutique_riq_terms_bank(self):
+        joined = " ".join(self.w5.riq_terms["I"])
+        for needle in ("boutique", "spin", "waitlist", "older", "app",
+                       "group chat"):
+            self.assertIn(needle, joined)
+
+    def test_scenarios_scripts_14_13_4_verbatim(self):
+        by_id = {s.id: s for s in self.w5.scenarios}
+        self.assertEqual(set(by_id), {"W5-S14", "W5-S13", "W5-S4"})
+        s14 = by_id["W5-S14"]
+        self.assertEqual(s14.position, "mid_call")
+        self.assertEqual(
+            s14.setup,
+            "R, no-shows of 10 to 20 percent in group classes at boutique "
+            "studios without a strict cancellation window. I, evening classes "
+            "are waitlisted. Q, when someone cancels at the last minute, how "
+            "do you fill that spot?")
+        self.assertEqual(
+            s14.objection,
+            "Hold on. Those gym numbers don't apply to us. We're a "
+            "thirty-person spin studio.")
+        self.assertEqual(
+            s14.evidence,
+            "Farm Girl Fitness doubled revenue after switching from Glofox.")
+        self.assertEqual(s14.source, "Owner pack Script 14 + Arsenal")
+        s13 = by_id["W5-S13"]
+        self.assertEqual(s13.position, "mid_call")
+        self.assertEqual(
+            s13.setup,
+            "R, annual retention is about two-thirds. I, an older member "
+            "base. Q, how do your members book today?")
+        self.assertEqual(
+            s13.objection,
+            "Our members are older. They don't use apps, they want to walk "
+            "in and book at the desk.")
+        self.assertEqual(s13.source, "Owner pack Script 13")
+        s4 = by_id["W5-S4"]
+        self.assertEqual(s4.position, "after_pain")
+        self.assertEqual(
+            s4.setup,
+            "After the hook and the question, once they have told you one pain.")
+        self.assertEqual(s4.objection, "Send me an email and I'll take a look.")
+        self.assertEqual(
+            s4.evidence,
+            "Divine Med Spa evaluated seven systems before choosing this one.")
+        self.assertEqual(s4.source, "Owner pack Script 4 + Arsenal")
+
+    def test_script13_carries_no_statistic_on_purpose(self):
+        # The pack deliberately uses NO statistic on Script 13 — a weak
+        # number would undo the trust.  The scenario must stay unarmed.
+        s13 = next(s for s in self.w5.scenarios if s.id == "W5-S13")
+        self.assertEqual(s13.evidence, "")
+
+    def test_breathe_row_is_brief_level_evidence_not_a_scenario(self):
+        # The Arsenal row "Honestly, we don't have that problem." → Breathe
+        # has no script of its own and the pack gives it no setup line, so it
+        # rides as brief-level evidence — never invented into a scenario.
+        self.assertIn("Breathe Hot Yoga runs without a front desk and nearly "
+                      "doubled revenue.", self.w5.evidence)
+        objections = [s.objection for s in self.w5.scenarios]
+        self.assertNotIn("Honestly, we don't have that problem.", objections)
+        self.assertIn("Honestly, we don't have that problem.",
+                      self.w5.objections)      # apathetic pickup, bare pool
+
+    def test_evidence_lines_sayable_in_one_breath(self):
+        for s in self.w5.scenarios:
+            if s.evidence:
+                self.assertLessEqual(len(s.evidence.split()), 15, s.id)
+        for line in self.w5.evidence:
+            self.assertLessEqual(len(line.split()), 15, line)
+
+    def test_pickup_lines_are_the_pack_openers(self):
+        self.assertEqual(self.w5.pickup, "Hold on — who is this?")
+        for line in ("Those gym numbers don't apply to us.",
+                     "Honestly, we don't have that problem.",
+                     "I've got a class in five."):
+            self.assertIn(line, self.w5.objections)
 
 
 if __name__ == "__main__":

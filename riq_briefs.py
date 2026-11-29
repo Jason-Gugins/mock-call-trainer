@@ -643,6 +643,159 @@ BRIEFS: List[RiqBrief] = [
             ),
         ],
     ),
+    RiqBrief(
+        id="W4",
+        persona="Priya",
+        title="Studio owner behind a gatekeeper",
+        company_desc=("a studio where the phone is often answered by someone "
+                      "who isn't the buyer — a partner controls the money, a "
+                      "manager handles the software, or the front desk picks "
+                      "up"),
+        external_trigger=("industry benchmarks put annual gym retention around "
+                          "two-thirds — the average gym replaces about a third "
+                          "of its members every year; boutique no-shows run 10 "
+                          "to 20 percent in group classes without a strict "
+                          "cancellation window"),
+        internal_signal="a co-owner or manager sits between you and the decision",
+        challenge_hint=("what's she going to want to know first? roughly how "
+                        "many members haven't been in for a month? whose life "
+                        "gets easier if no-shows get fixed?"),
+        status_quo=("the price, definitely — she handles the money; Dana "
+                    "handles the software, I don't get involved; the front "
+                    "desk is the one chasing people by text"),
+        pains=[
+            "I don't know our ghost-member number",
+            "chasing people one text at a time",
+            "the partner's first question is always price",
+        ],
+        objections=[
+            "I'd have to run it by my business partner. She handles the money.",
+            "My manager handles all of that. I don't get involved in the software.",
+            "I'm not the owner, I just run the front desk.",
+            "I don't take sales calls.",
+            "My manager handles all of that.",
+            "Make it quick, I'm mid-class.",
+        ],
+        pickup="This is Priya.",
+        play="Champion / The Multi-Thread Play",
+        riq_terms={
+            "R": [r"\bretention\b", r"\btwo.thirds\b", r"\ba third\b",
+                  r"\bno-?shows?\b", r"\bturns? over\b"],
+            "I": [r"\bpartner\b", r"\bmanager\b", r"\bfront desk\b",
+                  r"\bowner\b", r"\bdana\b"],
+        },
+        source="WellnessLiving Owner Objection Drill Pack §8-10 + Case-Study Master",
+        pack="wl",
+        scenarios=[
+            ObjectionScenario(
+                id="W4-S8", position="after_price",
+                setup=("After the question, once price has come up. I, a "
+                       "co-owner who controls the money."),
+                objection=("I'd have to run it by my business partner. She "
+                           "handles the money."),
+                evidence="",                       # the play is multi-threading,
+                source="Owner pack Script 8",      #  not a stat
+            ),
+            ObjectionScenario(
+                id="W4-S9", position="mid_call",
+                setup=("R, annual retention is about two-thirds. I, the owner "
+                       "has a manager. Q, how many members haven't been in "
+                       "for a month?"),
+                objection=("My manager handles all of that. I don't get "
+                           "involved in the software."),
+                evidence="Karaté Sportif grew to 10,000 students across 42 locations.",
+                source="Owner pack Script 9 + Arsenal",
+            ),
+            ObjectionScenario(
+                id="W4-S10", position="gate",
+                setup="You asked for the owner and got the front desk.",
+                objection="I'm not the owner, I just run the front desk.",
+                evidence="",                       # the champion asks to be
+                source="Owner pack Script 10",     #  included
+            ),
+        ],
+    ),
+    RiqBrief(
+        id="W5",
+        persona="Deb",
+        title="Owner of a small boutique studio",
+        company_desc=("a thirty-person boutique studio — evening classes "
+                      "waitlisted, an older member base that books at the "
+                      "desk, and an owner who has heard every gym statistic "
+                      "and doesn't believe half of them"),
+        external_trigger=("no-shows of 10 to 20 percent in group classes at "
+                          "boutique studios without a strict cancellation "
+                          "window — from industry roundups, not a named study, "
+                          "and the caller says so when challenged"),
+        internal_signal=("evening classes are waitlisted; a member base that "
+                         "supposedly doesn't use apps"),
+        challenge_hint=("when someone cancels at the last minute, how do you "
+                        "fill that spot? is it most of them, or the ones who "
+                        "tell you about it?"),
+        status_quo=("three or four no-shows out of thirty; the instructor "
+                    "posts in the group chat and hopes; we write it in a "
+                    "book and type it in later"),
+        pains=[
+            "three or four empty spots on a full evening class",
+            "the waitlist finds out by group chat, if at all",
+            "booking is a paper book typed in later",
+        ],
+        objections=[
+            "Hold on. Those gym numbers don't apply to us. We're a "
+            "thirty-person spin studio.",
+            "Our members are older. They don't use apps, they want to walk "
+            "in and book at the desk.",
+            "Send me an email and I'll take a look.",
+            "Those gym numbers don't apply to us.",
+            "Honestly, we don't have that problem.",
+            "I've got a class in five.",
+        ],
+        pickup="Hold on — who is this?",
+        play="Boutique / The Honest-Sourcing Play",
+        riq_terms={
+            "R": [r"\bretention\b", r"\btwo.thirds\b", r"\ba third\b",
+                  r"\bno-?shows?\b", r"\bturns? over\b"],
+            "I": [r"\bboutique\b", r"\bspin\b", r"\bwaitlist\w*\b",
+                  r"\bolder\b", r"\bapp\b", r"\bgroup chat\b"],
+        },
+        source="WellnessLiving Owner Objection Drill Pack §13-14 + §4 + Case-Study Master",
+        pack="wl",
+        evidence=[
+            "Breathe Hot Yoga runs without a front desk and nearly doubled "
+            "revenue.",
+        ],
+        scenarios=[
+            ObjectionScenario(
+                id="W5-S14", position="mid_call",
+                setup=("R, no-shows of 10 to 20 percent in group classes at "
+                       "boutique studios without a strict cancellation window. "
+                       "I, evening classes are waitlisted. Q, when someone "
+                       "cancels at the last minute, how do you fill that "
+                       "spot?"),
+                objection=("Hold on. Those gym numbers don't apply to us. "
+                           "We're a thirty-person spin studio."),
+                evidence="Farm Girl Fitness doubled revenue after switching from Glofox.",
+                source="Owner pack Script 14 + Arsenal",
+            ),
+            ObjectionScenario(
+                id="W5-S13", position="mid_call",
+                setup=("R, annual retention is about two-thirds. I, an older "
+                       "member base. Q, how do your members book today?"),
+                objection=("Our members are older. They don't use apps, they "
+                           "want to walk in and book at the desk."),
+                evidence="",                       # the pack uses NO statistic
+                source="Owner pack Script 13",     #  here — a weak number would
+            ),                                     #  undo the trust
+            ObjectionScenario(
+                id="W5-S4", position="after_pain",
+                setup=("After the hook and the question, once they have told "
+                       "you one pain."),
+                objection="Send me an email and I'll take a look.",
+                evidence="Divine Med Spa evaluated seven systems before choosing this one.",
+                source="Owner pack Script 4 + Arsenal",
+            ),
+        ],
+    ),
 ]
 
 
