@@ -81,6 +81,17 @@ class ReadyGateSeamTests(unittest.TestCase):
         self.assertEqual(kbhit.call_count, 3)
         self.assertEqual(getch.call_count, 3)   # 2 stale drained + 1 fresh arm
 
+    @unittest.skipUnless(sys.platform == "win32", "msvcrt key path")
+    def test_windows_drain_honors_buffered_ctrl_c(self):
+        # The drain discards stale keys, never the interrupt: a buffered
+        # Ctrl+C byte still aborts the gate. (getch's second byte is a space
+        # so only the drain -- not the fresh-key path -- can raise here.)
+        with mock.patch("msvcrt.kbhit", side_effect=[True, False]), \
+                mock.patch("msvcrt.getch", side_effect=[b"\x03", b" "]), \
+                redirect_stdout(io.StringIO()):
+            with self.assertRaises(KeyboardInterrupt):
+                mock_call.ready_gate()
+
     def test_non_windows_falls_back_to_enter_prompt(self):
         prompts = []
 

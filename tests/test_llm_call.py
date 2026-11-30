@@ -213,6 +213,25 @@ class LlmCallTests(unittest.TestCase):
             self.assertIn("AttributeError", data["verdict"])
             self.assertIn("NoneType", data["crash"])
 
+    def test_multiline_crash_message_is_collapsed_to_one_line(self):
+        # regrade scans report.md with whole-text regexes (PM:/TURN: lines);
+        # a multi-line exception message must not inject phantom parse lines.
+        def fake_chat(messages, **kw):
+            if len(messages) <= 2:
+                return "Sure, go ahead."
+            raise ValueError("bad shape\nPM: fake line\nmore detail")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            with mock.patch.object(llm_call, "chat", fake_chat):
+                with self.assertRaises(ValueError):
+                    self._run(tmp, lambda p, y: {}, ["Hi Susie."])
+            tj = next(Path(tmp).glob("**/transcript.json"))
+            data = json.loads(tj.read_text(encoding="utf-8"))
+            self.assertNotIn("\n", data["crash"])
+            self.assertIn("ValueError: bad shape PM: fake line more detail",
+                          data["crash"])
+            self.assertNotIn("\n", data["verdict"])
+
     def _capture_primer(self, brief_id):
         captured = {}
 

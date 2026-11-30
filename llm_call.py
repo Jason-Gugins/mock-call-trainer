@@ -403,7 +403,7 @@ def run_llm_call(args, transport: Optional[Callable] = None) -> None:
         return
     except BaseException as exc:
         state.partial = True
-        state.crash = f"{type(exc).__name__}: {exc}"
+        state.crash = " ".join(f"{type(exc).__name__}: {exc}".split())
         _persist(outdir, session_id, state, brief, args, text_mode)
         raise
     _persist(outdir, session_id, state, brief, args, text_mode)

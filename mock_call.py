@@ -328,7 +328,8 @@ def ready_gate() -> None:
             # the dial prompt) sit in the console buffer; a stale keypress
             # must not arm the mic -- drain them, then wait for a fresh key.
             while msvcrt.kbhit():
-                msvcrt.getch()
+                if msvcrt.getch() == b"\x03":
+                    raise KeyboardInterrupt
             print("  [press any key when you're ready — the mic opens on "
                   "keypress]", end="", flush=True)
             key = msvcrt.getch()
