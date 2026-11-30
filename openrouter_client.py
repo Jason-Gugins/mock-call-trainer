@@ -132,7 +132,7 @@ def chat_zai(messages: List[Dict], model: Optional[str] = None, transport=None,
                     raw = r.read()
             data = json.loads(raw) if isinstance(raw, (bytes, bytearray, str)) \
                 else raw
-            return data["choices"][0]["message"]["content"].strip()
+            return _chat_content(data)
         except OpenRouterError:
             raise
         except Exception as e:                     # noqa: BLE001  transient
@@ -140,6 +140,20 @@ def chat_zai(messages: List[Dict], model: Optional[str] = None, transport=None,
             if attempt < 2:
                 _sleep(0.8 * (attempt + 1))
     raise OpenRouterError(f"Z.ai chat failed after 3 attempts: {last}")
+
+
+def _chat_content(data) -> str:
+    """choices[0].message.content, stripped. Missing/None/empty content is an
+    API failure (OpenRouterError) -- never a silent empty buyer turn and never
+    an AttributeError that kills the call: reasoning models can burn the
+    max_tokens budget on hidden thinking and return null content."""
+    try:
+        content = data["choices"][0]["message"]["content"]
+    except (KeyError, IndexError, TypeError) as e:
+        raise OpenRouterError("unexpected chat response shape") from e
+    if not isinstance(content, str) or not content.strip():
+        raise OpenRouterError("chat returned empty content")
+    return content.strip()
 
 
 def chat(messages: List[Dict], model: Optional[str] = None, transport=None,
@@ -151,10 +165,7 @@ def chat(messages: List[Dict], model: Optional[str] = None, transport=None,
                # reasoning and come back empty; the buyer must answer fast
                "reasoning": {"exclude": True, "effort": "minimal"}}
     data = _request("/chat/completions", payload, transport=transport)
-    try:
-        return data["choices"][0]["message"]["content"].strip()
-    except (KeyError, IndexError, TypeError) as e:
-        raise OpenRouterError(f"unexpected chat response shape") from e
+    return _chat_content(data)
 
 
 def tts(text: str, transport=None, voice: Optional[str] = "flux-bree-en") -> bytes:

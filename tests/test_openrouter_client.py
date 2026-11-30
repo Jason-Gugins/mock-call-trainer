@@ -63,6 +63,20 @@ class ChatTests(unittest.TestCase):
                 with self.assertRaises(OR.OpenRouterError):
                     OR.chat([{"role": "user", "content": "hi"}], transport=t)
 
+    def test_null_content_is_an_api_failure(self):
+        t = _FakeTransport([{"choices": [{"message": {"content": None}}]}])
+        with mock.patch.dict(os.environ, {"OPENROUTER_API_KEY": "sk-test"}):
+            with self.assertRaises(OR.OpenRouterError) as ctx:
+                OR.chat([{"role": "user", "content": "hi"}], transport=t)
+        self.assertIn("empty content", str(ctx.exception))
+
+    def test_empty_content_is_an_api_failure(self):
+        for blank in ("", "   "):
+            t = _FakeTransport([{"choices": [{"message": {"content": blank}}]}])
+            with mock.patch.dict(os.environ, {"OPENROUTER_API_KEY": "sk-test"}):
+                with self.assertRaises(OR.OpenRouterError):
+                    OR.chat([{"role": "user", "content": "hi"}], transport=t)
+
 
 class TtsTests(unittest.TestCase):
     def test_tts_requests_mp3_and_returns_bytes(self):
@@ -117,3 +131,10 @@ class ZaiChatTests(unittest.TestCase):
                 OR.chat_zai([{"role": "user", "content": "hi"}],
                             transport=_FakeTransport([]))
         self.assertIn("ZAI_API_KEY", str(ctx.exception))
+
+    def test_zai_null_content_fails_fast_without_retries(self):
+        t = _FakeTransport([{"choices": [{"message": {"content": None}}]}])
+        with mock.patch.dict(os.environ, {"ZAI_API_KEY": "zai-key"}):
+            with self.assertRaises(OR.OpenRouterError):
+                OR.chat_zai([{"role": "user", "content": "hi"}], transport=t)
+        self.assertEqual(len(t.calls), 1)   # deterministic shape: no retry

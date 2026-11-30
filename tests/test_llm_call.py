@@ -171,6 +171,28 @@ class LlmCallTests(unittest.TestCase):
                              list(Path(tmp).glob("**/report.md"))[0]
                              .read_text(encoding="utf-8"))
 
+    def test_null_content_midcall_falls_back_not_crashes(self):
+        class _NullAfterPickup:
+            def __init__(self):
+                self.calls = 0
+
+            def __call__(self, path, payload):
+                self.calls += 1
+                if self.calls == 1:
+                    return {"choices": [{"message": {"content": "Sure, go ahead."}}]}
+                return {"choices": [{"message": {"content": None}}]}
+
+        lines = ["Hi Susie.", "Do you handle this by hand today?",
+                 "What does that cost you?", "Thursday at 10 or Friday at 2?"] * 4
+        with tempfile.TemporaryDirectory() as tmp:
+            self._run(tmp, _NullAfterPickup(), lines)
+            md = list(Path(tmp).glob("**/report.md"))[0].read_text(encoding="utf-8")
+            self.assertIn("FALLBACK", md)
+            self.assertNotIn("PARTIAL", md)
+            rows = list(csv.DictReader(
+                (Path(tmp) / "llm_history.csv").open(encoding="utf-8")))
+            self.assertEqual(rows[0]["fallback"], "Y")
+
 
 if __name__ == "__main__":
     unittest.main()
