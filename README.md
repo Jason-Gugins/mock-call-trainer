@@ -189,7 +189,12 @@ You get the persona brief at dial time — the same 120-second prep grid as a re
 interview (R / I / Q skeleton / CTA) — then it's a live call. In voice mode the mic
 is **gated**: press ENTER to dial, then press any key when you're ready to answer —
 thinking time before the keypress is free, the recording starts when the mic opens
-(`--no-ready-gate` restores realistic cold timing). Grading stays fully
+(keys typed while the buyer was speaking are discarded, so the mic never arms on a
+stale keypress; `--no-ready-gate` restores realistic cold timing). An empty or null
+buyer reply is treated as an API failure and falls back to the scripted buyer; if a
+call still aborts, the report's verdict ends with `CRASH: <exception>` and
+`transcript.json` carries the same text. WellnessLiving briefs (W1–W6) bias whisper
+with gym vocabulary automatically. Grading stays fully
 deterministic and RIQ-only: five criteria (permissive opener, brief-scoped hook,
 challenge question, CTA, listening) plus the same leak metrics as the offline trainer.
 Every LLM rep lands in `sessions/llm/<timestamp>/` (report.md + session.html) and
