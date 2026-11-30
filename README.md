@@ -35,6 +35,8 @@ cd C:\Users\Jason\Documents\Interview\mock_call_trainer
 .\.venv\Scripts\python.exe mock_call.py --profile generic_saas
 ```
 
+> **PowerShell note:** launchers need the `.\` prefix there — `.\llm.bat`, `.\run.bat`, `.\drill.bat` — because PowerShell does not run scripts from the current location without it. Double-clicking them in Explorer or using cmd.exe works without the prefix.
+
 Wear headphones so the mic doesn't record the buyer's voice back into your turn.
 
 First run downloads the transcription model (~75 MB) once, then works offline.
