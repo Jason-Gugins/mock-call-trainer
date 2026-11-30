@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import csv
+import json
 import sys
 import tempfile
 import types
@@ -192,6 +193,24 @@ class LlmCallTests(unittest.TestCase):
             rows = list(csv.DictReader(
                 (Path(tmp) / "llm_history.csv").open(encoding="utf-8")))
             self.assertEqual(rows[0]["fallback"], "Y")
+
+    def test_crash_reason_lands_in_verdict_and_transcript(self):
+        calls = {"n": 0}
+
+        def fake_chat(*a, **k):
+            calls["n"] += 1
+            if calls["n"] == 1:
+                return "Go ahead."
+            raise AttributeError("'NoneType' object has no attribute 'strip'")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            with mock.patch.object(llm_call, "chat", fake_chat):
+                with self.assertRaises(AttributeError):
+                    self._run(tmp, lambda p, y: {}, ["Hi Susie."])
+            tj = next(Path(tmp).glob("**/transcript.json"))
+            data = json.loads(tj.read_text(encoding="utf-8"))
+            self.assertIn("AttributeError", data["verdict"])
+            self.assertIn("NoneType", data["crash"])
 
 
 if __name__ == "__main__":

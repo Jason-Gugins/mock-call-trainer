@@ -75,6 +75,7 @@ class LlmCallState:
     script: List = field(default_factory=list)   # persona.Stage list (fallback)
     script_i: int = 0
     tts_warned: bool = False           # the SAPI warning prints once per rep
+    crash: str = ""                    # exception repr when the net catches one
 
 
 # --------------------------------------------------------------------------
@@ -166,6 +167,8 @@ def _persist(outdir: Path, session_id: str, state: LlmCallState, brief,
     if state.partial:
         report.verdict = (f"PARTIAL -- call aborted after {len(state.turns)} "
                           f"turn(s). " + report.verdict)
+    if state.crash:
+        report.verdict += f" CRASH: {state.crash}"
     print(riq_grade.render_console(report))
 
     wrote_audio = False
@@ -207,6 +210,7 @@ def _persist(outdir: Path, session_id: str, state: LlmCallState, brief,
          "criteria": {c.key: c.level for c in report.criteria},
          "leaks": {lk.key: lk.value for lk in report.leaks},
          "verdict": report.verdict,
+         "crash": state.crash,
          "turns": mock_call.turn_entries(state.turns)},
         ensure_ascii=False, indent=1), encoding="utf-8")
 
@@ -394,8 +398,9 @@ def run_llm_call(args, transport: Optional[Callable] = None) -> None:
         state.partial = True
         _persist(outdir, session_id, state, brief, args, text_mode)
         return
-    except BaseException:
+    except BaseException as exc:
         state.partial = True
+        state.crash = f"{type(exc).__name__}: {exc}"
         _persist(outdir, session_id, state, brief, args, text_mode)
         raise
     _persist(outdir, session_id, state, brief, args, text_mode)
