@@ -124,8 +124,8 @@ class RiqChallengeReTests(unittest.TestCase):
 
 
 class RecorderDefaultsTests(unittest.TestCase):
-    def test_default_trailing_silence_is_8s(self):
-        self.assertEqual(mock_call.Recorder().trailing, 8.0)
+    def test_default_trailing_silence_is_10s(self):
+        self.assertEqual(mock_call.Recorder().trailing, 10.0)
 
     def test_mic_prompt_prints_the_configured_pause(self):
         # The [MIC] prompt must print the configured endpoint, not a hardcoded
@@ -147,7 +147,7 @@ class RecorderDefaultsTests(unittest.TestCase):
         with mock.patch.dict(sys.modules, {"sounddevice": fake_sd}), \
                 redirect_stdout(io.StringIO()) as out:
             mock_call.Recorder().record_turn()
-        self.assertIn("pause ~8s", out.getvalue())
+        self.assertIn("pause ~10s", out.getvalue())
 
 
 if __name__ == "__main__":

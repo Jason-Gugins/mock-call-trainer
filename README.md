@@ -65,7 +65,7 @@ that makes you sound native). Sanity-check with `mock_call.py --text --profile <
 1. It calibrates your background noise, then you press ENTER to dial.
 2. **Mike Delaney**, Sr. Project Manager at a GTA general contractor, picks up.
    He's influential, skeptical, burned by tech before, and runs every job on paper.
-3. You talk. A beep means it's your turn. Stop talking for ~8 seconds and your turn ends.
+3. You talk. A beep means it's your turn. Stop talking for ~10 seconds and your turn ends.
 4. He works through the real objection sequence: **paper for 30 years → burned by tech,
    nobody used it → brush-off at the close.** Phrasing changes every run so you can't
    memorise a script.
@@ -418,7 +418,7 @@ the per-session view by session id).
 | `--text` | Type your answers instead of speaking. Useful for a silent rehearsal or to sanity-check grading. |
 | `--model` | `tiny.en`, `base.en` (default), `small.en`. Use `small.en` if it's mishearing jargon. |
 | `--fast` | Quicker transcription, slightly less accurate. |
-| `--silence` | Seconds of silence that end your turn (default `8.0`). Raise it if you're practising long deliberate pauses. |
+| `--silence` | Seconds of silence that end your turn (default `10.0`). Raise it if you're practising long deliberate pauses. |
 | `--device` | Mic index, if the default is wrong. |
 | `--list-devices` | Show available microphones. |
 | `--seed` | Fix the objection phrasing for a repeatable run. |

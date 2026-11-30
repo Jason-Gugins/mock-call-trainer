@@ -175,7 +175,7 @@ class Recorder:
     """Records one turn, ending on trailing silence, and measures how long you
     took to start talking (your documented freezing metric)."""
 
-    def __init__(self, device: Optional[int] = None, trailing_silence: float = 8.0,
+    def __init__(self, device: Optional[int] = None, trailing_silence: float = 10.0,
                  no_speech_timeout: float = 12.0, max_seconds: float = 120.0):
         self.device = device
         self.trailing = trailing_silence
@@ -190,7 +190,7 @@ class Recorder:
                      dtype="float32", device=self.device)
         sd.wait()
         noise = float(np.sqrt(np.mean(buf.astype(np.float32) ** 2)))
-        self.threshold = max(noise * 3.5, 0.006)
+        self.threshold = min(max(noise * 3.5, 0.006), 0.020)
         print(f" done (noise {noise:.4f}, threshold {self.threshold:.4f})")
 
     @staticmethod
@@ -637,8 +637,8 @@ def main() -> None:
     p.add_argument("--fast", action="store_true",
                    help="faster, slightly less accurate transcription")
     p.add_argument("--device", type=int, default=None, help="input device index")
-    p.add_argument("--silence", type=float, default=8.0,
-                   help="seconds of silence that ends your turn (default 8.0)")
+    p.add_argument("--silence", type=float, default=10.0,
+                   help="seconds of silence that ends your turn (default 10.0)")
     p.add_argument("--seed", type=int, default=None,
                    help="fix the objection phrasing for a repeatable run")
     p.add_argument("--list-devices", action="store_true", help="list microphones and exit")
