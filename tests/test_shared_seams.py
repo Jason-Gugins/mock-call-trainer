@@ -48,7 +48,8 @@ class ReadyGateSeamTests(unittest.TestCase):
     @unittest.skipUnless(sys.platform == "win32", "msvcrt key path")
     def test_windows_keypress_arms_the_mic(self):
         buf = io.StringIO()
-        with mock.patch("msvcrt.getch", return_value=b" ") as getch, \
+        with mock.patch("msvcrt.kbhit", return_value=False), \
+                mock.patch("msvcrt.getch", return_value=b" ") as getch, \
                 redirect_stdout(buf):
             self.assertIsNone(mock_call.ready_gate())
         self.assertEqual(getch.call_count, 1)
@@ -56,18 +57,29 @@ class ReadyGateSeamTests(unittest.TestCase):
 
     @unittest.skipUnless(sys.platform == "win32", "msvcrt key path")
     def test_windows_arrow_key_second_byte_is_swallowed(self):
-        with mock.patch("msvcrt.getch",
-                        side_effect=[b"\xe0", b"M"]) as getch, \
+        with mock.patch("msvcrt.kbhit", return_value=False), \
+                mock.patch("msvcrt.getch",
+                           side_effect=[b"\xe0", b"M"]) as getch, \
                 redirect_stdout(io.StringIO()):
             self.assertIsNone(mock_call.ready_gate())
         self.assertEqual(getch.call_count, 2)
 
     @unittest.skipUnless(sys.platform == "win32", "msvcrt key path")
     def test_windows_ctrl_c_raises_keyboard_interrupt(self):
-        with mock.patch("msvcrt.getch", return_value=b"\x03"), \
+        with mock.patch("msvcrt.kbhit", return_value=False), \
+                mock.patch("msvcrt.getch", return_value=b"\x03"), \
                 redirect_stdout(io.StringIO()):
             with self.assertRaises(KeyboardInterrupt):
                 mock_call.ready_gate()
+
+    @unittest.skipUnless(sys.platform == "win32", "msvcrt key path")
+    def test_windows_stale_keys_are_drained_before_arming(self):
+        with mock.patch("msvcrt.kbhit", side_effect=[True, True, False]) as kbhit, \
+                mock.patch("msvcrt.getch", side_effect=[b"x", b"y", b" "]) as getch, \
+                redirect_stdout(io.StringIO()):
+            self.assertIsNone(mock_call.ready_gate())
+        self.assertEqual(kbhit.call_count, 3)
+        self.assertEqual(getch.call_count, 3)   # 2 stale drained + 1 fresh arm
 
     def test_non_windows_falls_back_to_enter_prompt(self):
         prompts = []

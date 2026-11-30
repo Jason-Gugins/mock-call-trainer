@@ -324,6 +324,11 @@ def ready_gate() -> None:
     if sys.platform == "win32":
         try:
             import msvcrt
+            # Keys typed while the buyer was speaking (or a second ENTER at
+            # the dial prompt) sit in the console buffer; a stale keypress
+            # must not arm the mic -- drain them, then wait for a fresh key.
+            while msvcrt.kbhit():
+                msvcrt.getch()
             print("  [press any key when you're ready — the mic opens on "
                   "keypress]", end="", flush=True)
             key = msvcrt.getch()
