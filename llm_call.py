@@ -8,7 +8,9 @@ FALLBACK — a rep is never lost to the network.
 
 Loop shape (the implementation contract):
   - The pickup comes from the LLM: the first buyer request carries
-    build_turn_message("", warmth, 1, max_turns). The loop's REAL turn number
+    build_turn_message("", warmth, 1, max_turns), which renders as "you just
+    answered the phone" — NOT caller silence (that primed dead-air hangups
+    before the rep ever spoke). The loop's REAL turn number
     goes into every build_turn_message call (never turn+1: it would let the
     counter exceed the cap the system prompt promises).
   - next_buyer_line returns the RAW model text. is_hangup is checked on the

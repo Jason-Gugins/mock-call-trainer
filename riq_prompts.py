@@ -138,7 +138,15 @@ def build_turn_message(candidate_text: str, warmth: int, turn: int,
         mood = "You are losing patience. Shorter answers."
     else:
         mood = "You are nearly done — one foot out the door."
-    return (f"[The caller says:] {candidate_text or '[silence]'}\n"
+    if turn == 1 and not candidate_text:
+        # Pickup: the caller has NOT gone silent -- the phone was just
+        # answered. Rendering "[silence]" here primed rule 7 (dead air ->
+        # hang up) before the rep ever spoke.
+        said = ("[You just answered the phone — the caller has not spoken "
+                "yet. Say your opening words.]")
+    else:
+        said = f"[The caller says:] {candidate_text or '[silence]'}"
+    return (f"{said}\n"
             f"[Buyer mood: warmth {warmth}/100. {mood}] "
             f"[This is turn {turn} of {max_turns}. If the call should now be "
             f"over, reply [[HANGUP]].]")

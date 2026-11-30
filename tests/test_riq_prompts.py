@@ -114,6 +114,16 @@ class TurnMessageTests(unittest.TestCase):
         self.assertTrue(P.is_hangup("Thursday works. Send the invite.\n[[HANGUP]]"))
         self.assertFalse(P.is_hangup("see you Thursday"))
 
+    def test_pickup_does_not_claim_caller_silence(self):
+        msg = P.build_turn_message("", warmth=50, turn=1, max_turns=16)
+        self.assertNotIn("[silence]", msg)
+        self.assertIn("answered the phone", msg)
+        self.assertIn("turn 1 of 16", msg)
+
+    def test_later_silence_still_reads_as_dead_air(self):
+        msg = P.build_turn_message("", warmth=50, turn=2, max_turns=16)
+        self.assertIn("[The caller says:] [silence]", msg)
+
 
 if __name__ == "__main__":
     unittest.main()
