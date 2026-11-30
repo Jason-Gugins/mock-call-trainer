@@ -13,6 +13,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import llm_call
+import mock_call
 
 
 def _args(**kw):
@@ -211,6 +212,43 @@ class LlmCallTests(unittest.TestCase):
             data = json.loads(tj.read_text(encoding="utf-8"))
             self.assertIn("AttributeError", data["verdict"])
             self.assertIn("NoneType", data["crash"])
+
+    def _capture_primer(self, brief_id):
+        captured = {}
+
+        class _FakeTranscriber:
+            def __init__(self, model_name, beam=5, initial_prompt=None):
+                captured["prompt"] = initial_prompt
+
+            def _load(self):
+                pass
+
+        with tempfile.TemporaryDirectory() as tmp:
+            old = llm_call.SESSIONS
+            llm_call.SESSIONS = Path(tmp)
+            try:
+                with mock.patch.object(mock_call, "Voice"), \
+                        mock.patch.object(mock_call, "Recorder"), \
+                        mock.patch.object(mock_call, "Transcriber",
+                                          _FakeTranscriber), \
+                        mock.patch("builtins.input", side_effect=EOFError):
+                    with self.assertRaises(SystemExit):
+                        llm_call.run_llm_call(
+                            _args(brief=brief_id, text=False),
+                            transport=lambda p, y: {})
+            finally:
+                llm_call.SESSIONS = old
+        return captured.get("prompt")
+
+    def test_wl_brief_arms_whisper_with_gym_vocabulary(self):
+        prompt = self._capture_primer("W1")
+        self.assertIn("WellnessLiving", prompt)
+        self.assertIn("no-shows", prompt)
+
+    def test_av_brief_keeps_the_profile_primer(self):
+        prompt = self._capture_primer("A1")
+        self.assertIn("pipeline", prompt)
+        self.assertNotIn("WellnessLiving", prompt)
 
 
 if __name__ == "__main__":

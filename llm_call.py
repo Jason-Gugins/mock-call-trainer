@@ -277,7 +277,8 @@ def run_llm_call(args, transport: Optional[Callable] = None) -> None:
                                       trailing_silence=getattr(args, "silence", 3.0))
         transcriber = mock_call.Transcriber(
             args.model, beam=1 if args.fast else 5,
-            initial_prompt=profile.whisper_primer)
+            initial_prompt=riq_briefs.whisper_primer_for(brief)
+            or profile.whisper_primer)
 
     state = LlmCallState(model=model_used)
     messages: List[Dict] = [{"role": "system", "content": riq_prompts.build_system_prompt(

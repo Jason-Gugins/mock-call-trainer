@@ -691,5 +691,18 @@ class GoldenFixtureTests(unittest.TestCase):
                 self.assertFalse(G.mentions_capability(text), tag)
 
 
+class WhisperPrimerTests(unittest.TestCase):
+    def test_wl_briefs_get_gym_vocabulary(self):
+        for bid in ("W1", "W2", "W3", "W4", "W5", "W6"):
+            with self.subTest(brief=bid):
+                p = B.whisper_primer_for(B.get_brief(bid))
+                self.assertIn("WellnessLiving", p)
+                self.assertIn("no-shows", p)
+                self.assertIn("cancellation window", p)
+
+    def test_av_briefs_defer_to_the_profile_primer(self):
+        self.assertEqual(B.whisper_primer_for(B.get_brief("A1")), "")
+
+
 if __name__ == "__main__":
     unittest.main()

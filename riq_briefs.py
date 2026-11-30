@@ -935,6 +935,25 @@ WL_NOT_CLAIMABLE = ("contract length or cancellation terms; a free trial; how lo
                     "a switch takes beyond the onboarding described; any unlisted "
                     "integration; exact pricing for one specific business")
 
+# Whisper bias for the owner pack: gym vocabulary, not SaaS-sales jargon.
+# The default profile primer (pipeline/CRM/MQL) mis-hears the rep's pitch on
+# W1-W6 ("boutique" -> "bootteaks", "cancellation window" -> "insulation
+# window"), and the garbled text derails the LLM buyer.
+WL_WHISPER_PRIMER = (
+    "A cold call with the owner of a gym or fitness studio about WellnessLiving. "
+    "Terms used: retention, no-shows, cancellation window, boutique, group "
+    "classes, January challenge, signups, members, membership, front desk, "
+    "Mindbody, WellnessLiving, ISAAC, CAASI, QuickBooks, Zapier, spreadsheet."
+)
+
+
+def whisper_primer_for(brief: RiqBrief) -> str:
+    """Transcription bias for the brief's world; '' = use the profile primer.
+    Same pack dispatch as buyer_addendum."""
+    if brief.pack == "wl":
+        return WL_WHISPER_PRIMER
+    return ""
+
 
 def buyer_addendum(brief: RiqBrief) -> str:
     """Buyer-brain addendum for the buyer system prompt: which caller claims

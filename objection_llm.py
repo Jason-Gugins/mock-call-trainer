@@ -403,7 +403,8 @@ def run_live(args, transport: Optional[Callable] = None) -> None:
             max_seconds=8.0)
         transcriber = mock_call.Transcriber(
             getattr(args, "model", "base.en"), beam=1,
-            initial_prompt=profile.whisper_primer)
+            initial_prompt=riq_briefs.whisper_primer_for(brief)
+            or profile.whisper_primer)
         print(f"  Wear headphones so the mic doesn't pick up {brief.persona}'s voice.")
 
     # Dial gate: voice mode only — in text mode the piped script IS the input,
