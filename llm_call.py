@@ -274,7 +274,7 @@ def run_llm_call(args, transport: Optional[Callable] = None) -> None:
             voice_name=getattr(args, "voice", "") or profile.tts_voice
             or mock_call.PM_VOICE)
         recorder = mock_call.Recorder(device=args.device,
-                                      trailing_silence=getattr(args, "silence", 3.0))
+                                      trailing_silence=getattr(args, "silence", 8.0))
         transcriber = mock_call.Transcriber(
             args.model, beam=1 if args.fast else 5,
             initial_prompt=riq_briefs.whisper_primer_for(brief)

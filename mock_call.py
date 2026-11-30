@@ -175,7 +175,7 @@ class Recorder:
     """Records one turn, ending on trailing silence, and measures how long you
     took to start talking (your documented freezing metric)."""
 
-    def __init__(self, device: Optional[int] = None, trailing_silence: float = 3.0,
+    def __init__(self, device: Optional[int] = None, trailing_silence: float = 8.0,
                  no_speech_timeout: float = 12.0, max_seconds: float = 120.0):
         self.device = device
         self.trailing = trailing_silence
@@ -204,7 +204,7 @@ class Recorder:
         import sounddevice as sd
 
         self._beep()
-        print("  [MIC] your turn -- speak now (pause ~3s when you're done)")
+        print(f"  [MIC] your turn -- speak now (pause ~{self.trailing:.0f}s when you're done)")
 
         frames: List[np.ndarray] = []
         block_dur = BLOCK / SR
@@ -637,8 +637,8 @@ def main() -> None:
     p.add_argument("--fast", action="store_true",
                    help="faster, slightly less accurate transcription")
     p.add_argument("--device", type=int, default=None, help="input device index")
-    p.add_argument("--silence", type=float, default=3.0,
-                   help="seconds of silence that ends your turn (default 3.0)")
+    p.add_argument("--silence", type=float, default=8.0,
+                   help="seconds of silence that ends your turn (default 8.0)")
     p.add_argument("--seed", type=int, default=None,
                    help="fix the objection phrasing for a repeatable run")
     p.add_argument("--list-devices", action="store_true", help="list microphones and exit")

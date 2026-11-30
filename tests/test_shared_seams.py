@@ -123,5 +123,32 @@ class RiqChallengeReTests(unittest.TestCase):
                                    "we're fine, honestly."))
 
 
+class RecorderDefaultsTests(unittest.TestCase):
+    def test_default_trailing_silence_is_8s(self):
+        self.assertEqual(mock_call.Recorder().trailing, 8.0)
+
+    def test_mic_prompt_prints_the_configured_pause(self):
+        # The [MIC] prompt must print the configured endpoint, not a hardcoded
+        # "~3s" -- reps pace their pauses to what the prompt promises.
+        np = mock_call.np
+
+        class _FakeStream:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+            def read(self, n):
+                return np.zeros((n, 1), dtype=np.float32), False
+
+        fake_sd = mock.MagicMock()
+        fake_sd.InputStream.return_value = _FakeStream()
+        with mock.patch.dict(sys.modules, {"sounddevice": fake_sd}), \
+                redirect_stdout(io.StringIO()) as out:
+            mock_call.Recorder().record_turn()
+        self.assertIn("pause ~8s", out.getvalue())
+
+
 if __name__ == "__main__":
     unittest.main()
