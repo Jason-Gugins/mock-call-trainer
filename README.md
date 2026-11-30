@@ -197,12 +197,15 @@ Every LLM rep lands in `sessions/llm/<timestamp>/` (report.md + session.html) an
 
 **Setup:** put `OPENROUTER_API_KEY=<key>` in a `.env` next to `mock_call.py` (gitignored)
 or in your environment; `--llm-check` confirms the key and that the configured models
-exist. **Costs:** chat is ~$0.002/rep on glm-5.3-flash; the buyer's voice uses
+exist. **Costs:** chat is ~$0.002/rep on flash-tier models (glm-5.3-flash or
+deepseek-v4.1-flash — `OPENROUTER_MODEL` in `.env` picks which; DeepSeek is the
+current working default); the buyer's voice uses
 `deepgram/flux-tts` (~5–8¢/rep) with the Windows voice as automatic fallback.
 **Privacy:** your audio stays local (whisper runs offline); your transcribed words go
 to OpenRouter during the call. **Buyer brain provider:** default is OpenRouter;
 set `MOCKCALL_BRAIN_PROVIDER=zai` in `.env` (or pass `--buyer-provider zai`) to run
-the buyer on your Z.ai Coding Plan subscription instead — the buyer's voice still
+the buyer on your Z.ai Coding Plan subscription instead — useful when a token budget
+runs out or back — the buyer's voice still
 comes from OpenRouter TTS. **Resilience:** if the API dies mid-call, the offline
 scripted persona finishes the rep and the report is stamped FALLBACK — a rep is never
 lost to the network.
