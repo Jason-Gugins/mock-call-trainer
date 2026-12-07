@@ -64,6 +64,19 @@ DEFAULT_CALLER_COMPANY = "AudienceView"
 HISTORY_NAME = "llm_history.csv"     # history.csv (offline funnel) is never touched
 
 
+class CallObserver:
+    """No-op event sink; the UI subclasses it to mirror a live call. Additive
+    seam: with observer=None (the CLI default) nothing here runs. All hooks
+    are called from the call thread, in the order the console prints them."""
+
+    def on_state(self, state: str) -> None: pass
+    def on_buyer(self, turn: int, text: str) -> None: pass
+    def on_rep(self, turn: int, text: str, onset, duration, gaps) -> None: pass
+    def on_hud(self, turn: int, max_turns: int, questions: int, warmth: int) -> None: pass
+    def on_note(self, kind: str, text: str) -> None: pass
+    def on_done(self, session_id: str, outdir: str, verdict: str) -> None: pass
+
+
 @dataclass
 class LlmCallState:
     """What a rep accumulates, plus the idempotence + fallback bookkeeping."""
@@ -78,6 +91,7 @@ class LlmCallState:
     script_i: int = 0
     tts_warned: bool = False           # the SAPI warning prints once per rep
     crash: str = ""                    # exception repr when the net catches one
+    observer: object = None            # UI event sink; None = CLI (no events)
 
 
 # --------------------------------------------------------------------------
@@ -121,6 +135,9 @@ def _next_buyer_line(state: LlmCallState, messages: List[Dict],
         print("  [buyer] the buyer API is unreachable -- the scripted offline "
               "persona finishes this call (not the brief's character). "
               "The rep still grades against the brief.")
+        if state.observer is not None:
+            state.observer.on_note("fallback",
+                                   "buyer API unreachable -- scripted persona finishes the call")
         return _scripted_line(state)
     messages.append({"role": "assistant", "content": raw})
     return raw
@@ -147,6 +164,8 @@ def _speak_buyer(text: str, voice: "mock_call.Voice",
         if not state.tts_warned:
             state.tts_warned = True
             print("  [voice] TTS unavailable, using the Windows voice")
+            if state.observer is not None:
+                state.observer.on_note("tts", "TTS unavailable, using the Windows voice")
         return voice.say(text)
 
 
@@ -155,7 +174,7 @@ def _speak_buyer(text: str, voice: "mock_call.Voice",
 # --------------------------------------------------------------------------
 
 def _persist(outdir: Path, session_id: str, state: LlmCallState, brief,
-             args, text_mode: bool) -> None:
+             args, text_mode: bool, observer=None) -> None:
     # Idempotent: the EOF/exception nets and the normal exit all funnel here;
     # a second run would duplicate the llm_history.csv row and re-print the
     # scorecard. The session dir is created lazily so an abandoned-before-dial
@@ -227,13 +246,16 @@ def _persist(outdir: Path, session_id: str, state: LlmCallState, brief,
         print(f"  Listen:  {outdir / 'session.html'}")
     print(f"  History: {SESSIONS / HISTORY_NAME}\n")
     state.persisted = True
+    if observer is not None:
+        observer.on_done(session_id, str(outdir), report.verdict)
 
 
 # --------------------------------------------------------------------------
 # The call
 # --------------------------------------------------------------------------
 
-def run_llm_call(args, transport: Optional[Callable] = None) -> None:
+def run_llm_call(args, transport: Optional[Callable] = None, observer=None,
+                 dial_fn=None, input_fn=None, gate=None) -> None:
     brief = riq_briefs.get_brief(args.brief)   # unknown brief -> clean KeyError
     max_turns = int(getattr(args, "max_turns", 0) or 16)   # never args.reps
     difficulty = args.difficulty
@@ -241,6 +263,11 @@ def run_llm_call(args, transport: Optional[Callable] = None) -> None:
     profile = profiles.get_profile(getattr(args, "profile", "")
                                    or profiles.DEFAULT_PROFILE)
     text_mode = bool(args.text)
+    # Injectable I/O seams: None keeps console behavior byte-for-byte. They
+    # resolve at call time, so tests can still patch builtins.input.
+    dial = dial_fn if dial_fn is not None else input
+    read_line = input_fn if input_fn is not None else input
+    arm = gate if gate is not None else mock_call.ready_gate
 
     session_id = datetime.now().strftime("%Y-%m-%d_%H%M%S")
     outdir = SESSIONS / "llm" / session_id
@@ -280,7 +307,7 @@ def run_llm_call(args, transport: Optional[Callable] = None) -> None:
             initial_prompt=riq_briefs.whisper_primer_for(brief)
             or profile.whisper_primer)
 
-    state = LlmCallState(model=model_used)
+    state = LlmCallState(model=model_used, observer=observer)
     messages: List[Dict] = [{"role": "system", "content": riq_prompts.build_system_prompt(
         brief, difficulty=difficulty, caller_company=DEFAULT_CALLER_COMPANY,
         max_turns=max_turns, extra_context=riq_briefs.buyer_addendum(brief))}]
@@ -291,18 +318,26 @@ def run_llm_call(args, transport: Optional[Callable] = None) -> None:
     # load happen after ENTER, so transcription isn't cold on turn 1.
     if not text_mode:
         print()
+        if observer is not None:
+            observer.on_state("waiting_dial")
         try:
-            input("  Read the brief. Press ENTER to dial... ")
+            dial("  Read the brief. Press ENTER to dial... ")
         except KeyboardInterrupt:
             print("\n\n  Call abandoned before it started.\n")
             sys.exit(130)
         except EOFError:
             print("\n\n  No input (dry pipe). Call never started.\n")
             sys.exit(130)
+        if observer is not None:
+            observer.on_state("calibrating")
         recorder.calibrate()
+        if observer is not None:
+            observer.on_state("loading_model")
         transcriber._load()
 
     # Dial: the pickup comes from the LLM (buyer reply 1 of the cap).
+    if observer is not None:
+        observer.on_state("thinking")
     try:
         raw = _next_buyer_line(state, messages, "", warmth, 1, max_turns,
                                difficulty, script_rng, profile, state.model,
@@ -314,9 +349,14 @@ def run_llm_call(args, transport: Optional[Callable] = None) -> None:
     hung_up = riq_prompts.is_hangup(raw)
     if hung_up:
         print("\n  *click* (the buyer hung up immediately)\n")
+        if observer is not None:
+            observer.on_note("hangup", "the buyer hung up immediately")
     else:
         spoken = riq_prompts.strip_meta(raw)
         print(f"{brief.persona}: {spoken}")
+        if observer is not None:
+            observer.on_buyer(1, spoken)
+            observer.on_state("buyer_speaking")
         if not text_mode:
             state.segments.append(_speak_buyer(spoken, voice, transport, state))
             state.segments.append(pause)
@@ -332,10 +372,14 @@ def run_llm_call(args, transport: Optional[Callable] = None) -> None:
             # objections handled is 0 by definition: objection flags don't
             # exist in a free-form LLM call.
             print(mock_call.hud_line(turn, max_turns, "llm", q_so_far, 0, warmth))
+            if observer is not None:
+                observer.on_hud(turn, max_turns, q_so_far, warmth)
 
             # ---- candidate turn ------------------------------------------------
             if text_mode:
-                said = input("YOU> ").strip()
+                if observer is not None:
+                    observer.on_state("your_turn")
+                said = read_line("YOU> ").strip()
                 recording = mock_call.Recording(np.zeros(0, dtype=np.float32),
                                                 None, 0.0, [], froze=not said)
             else:
@@ -343,9 +387,15 @@ def run_llm_call(args, transport: Optional[Callable] = None) -> None:
                 # recorder measures onset from when the mic opens, not from
                 # when the buyer finished. --no-ready-gate restores cold timing.
                 if not getattr(args, "no_ready_gate", False):
-                    mock_call.ready_gate()
+                    if observer is not None:
+                        observer.on_state("waiting_talk")
+                    arm()
+                if observer is not None:
+                    observer.on_state("recording")
                 recording = recorder.record_turn()
                 print("  transcribing...", end="", flush=True)
+                if observer is not None:
+                    observer.on_state("transcribing")
                 said = transcriber.transcribe(recording.audio)
                 print("\r" + " " * 20 + "\r", end="")
                 print(f"YOU: {said or '[silence]'}")
@@ -366,6 +416,9 @@ def run_llm_call(args, transport: Optional[Callable] = None) -> None:
                 state.segments.append(recording.audio)
                 state.segments.append(pause)
 
+            if observer is not None:
+                observer.on_rep(turn, said, recording.onset,
+                                recording.duration, list(recording.gaps))
             state.turns.append(grader.Turn(
                 index=turn, stage_id="llm", expects="", pm_line=spoken,
                 text=said, onset_latency=recording.onset,
@@ -375,6 +428,8 @@ def run_llm_call(args, transport: Optional[Callable] = None) -> None:
             warmth = grader.warmth_update(warmth, grader.has_question(said))
 
             # ---- buyer reply (RAW text; meta lines still inside) ----------------
+            if observer is not None:
+                observer.on_state("thinking")
             raw = _next_buyer_line(state, messages, said, warmth, turn + 1,
                                    max_turns, difficulty, script_rng, profile,
                                    state.model, transport, provider)
@@ -384,9 +439,14 @@ def run_llm_call(args, transport: Optional[Callable] = None) -> None:
                 # TTS/display path. The buyer hung up — the call is over.
                 hung_up = True
                 print("\n  *click* (the buyer hung up)\n")
+                if observer is not None:
+                    observer.on_note("hangup", "the buyer hung up")
                 break
             spoken = riq_prompts.strip_meta(raw)
             print(f"{brief.persona}: {spoken}")
+            if observer is not None:
+                observer.on_buyer(turn + 1, spoken)
+                observer.on_state("buyer_speaking")
             if not text_mode:
                 state.segments.append(_speak_buyer(spoken, voice, transport,
                                                    state))
@@ -395,15 +455,17 @@ def run_llm_call(args, transport: Optional[Callable] = None) -> None:
 
         if not hung_up:
             print("\n  *click* (turn cap reached)\n")
+            if observer is not None:
+                observer.on_note("hangup", "turn cap reached")
     except EOFError:
         # Dry pipe in --text mode: the call is over, not crashed. Save what we
         # have and end the rep gracefully (KeyboardInterrupt et al. re-raise).
         state.partial = True
-        _persist(outdir, session_id, state, brief, args, text_mode)
+        _persist(outdir, session_id, state, brief, args, text_mode, observer=observer)
         return
     except BaseException as exc:
         state.partial = True
         state.crash = " ".join(f"{type(exc).__name__}: {exc}".split())
-        _persist(outdir, session_id, state, brief, args, text_mode)
+        _persist(outdir, session_id, state, brief, args, text_mode, observer=observer)
         raise
-    _persist(outdir, session_id, state, brief, args, text_mode)
+    _persist(outdir, session_id, state, brief, args, text_mode, observer=observer)

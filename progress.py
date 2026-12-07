@@ -166,12 +166,17 @@ SOURCES = [
 ]
 
 
-def collect(profile: str) -> tuple:
-    """(metric -> list of floats in row order, notes with per-source row counts)."""
+def collect(profile: str, sessions=None) -> tuple:
+    """(metric -> list of floats in row order, notes with per-source row counts).
+
+    sessions overrides the root directory (the UI store passes its own root);
+    None keeps the module default, so the CLI and existing tests are unchanged.
+    """
+    root = sessions if sessions is not None else SESSIONS
     series: dict = {}
     notes: list = []
     for label, fname, extract in SOURCES:
-        path = SESSIONS / fname
+        path = root / fname
         if fname == LLM_HISTORY:
             rows = _csv_rows(path)  # global funnel: no profile column to filter on
         else:
