@@ -293,7 +293,8 @@ def _react_system_prompt(brief) -> str:
         "round number. Reply with ONE short in-character sentence: react to "
         "the caller's answer, then set up your next push, getting slightly "
         "more impatient each round. Plain speech only: one sentence, no stage "
-        "directions, no quotation marks, no meta."
+        "directions, no quotation marks, no meta. ALWAYS reply in English, "
+        "never in any other language."
     )
 
 
