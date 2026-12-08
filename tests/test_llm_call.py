@@ -1,7 +1,9 @@
 """LLM call loop: full flow with fake transport + text mode; fallback path."""
 from __future__ import annotations
 
+import contextlib
 import csv
+import io
 import json
 import sys
 import tempfile
@@ -194,6 +196,96 @@ class LlmCallTests(unittest.TestCase):
             rows = list(csv.DictReader(
                 (Path(tmp) / "llm_history.csv").open(encoding="utf-8")))
             self.assertEqual(rows[0]["fallback"], "Y")
+
+    def test_transient_blip_recovers_to_the_live_buyer(self):
+        # One dead turn -> scripted line for THAT turn only; the next turn
+        # goes back to the brief's character and says so out loud.
+        class _Blip:
+            def __init__(self):
+                self.calls = 0
+
+            def __call__(self, path, payload):
+                self.calls += 1
+                if self.calls == 1:
+                    return {"choices": [{"message": {"content": "Sure, go ahead."}}]}
+                if self.calls == 2:
+                    raise llm_call.OpenRouterError("network blip")
+                if self.calls == 3:
+                    return {"choices": [{"message": {
+                        "content": "We do it by hand, mostly."}}]}
+                return {"choices": [{"message": {
+                    "content": "Alright, Thursday works.\n[[HANGUP]]"}}]}
+
+        t = _Blip()
+        lines = ["Hi Susie.", "Do you handle this by hand today?",
+                 "What does that cost you?"]
+        buf = io.StringIO()
+        with tempfile.TemporaryDirectory() as tmp:
+            with contextlib.redirect_stdout(buf):
+                self._run(tmp, t, lines, max_turns=4)
+            md = list(Path(tmp).glob("**/report.md"))[0].read_text(encoding="utf-8")
+            rows = list(csv.DictReader(
+                (Path(tmp) / "llm_history.csv").open(encoding="utf-8")))
+        out = buf.getvalue()
+        self.assertIn("API back", out)
+        self.assertIn("FALLBACK", md)          # a blip still stamps the report
+        self.assertEqual(rows[0]["fallback"], "Y")
+        self.assertEqual(t.calls, 4)           # the API was tried again
+
+    def test_fallback_line_is_appended_to_history(self):
+        # The scripted stand-in line must enter the conversation history, or
+        # the next live call sends two consecutive user turns.
+        class _Blip:
+            def __init__(self):
+                self.calls = 0
+                self.roles = []
+
+            def __call__(self, path, payload):
+                self.calls += 1
+                self.roles.append([m["role"] for m in payload["messages"]])
+                if self.calls == 1:
+                    return {"choices": [{"message": {"content": "Sure, go ahead."}}]}
+                if self.calls == 2:
+                    raise llm_call.OpenRouterError("network blip")
+                if self.calls == 3:
+                    return {"choices": [{"message": {
+                        "content": "We do it by hand, mostly."}}]}
+                return {"choices": [{"message": {
+                    "content": "Alright, Thursday works.\n[[HANGUP]]"}}]}
+
+        t = _Blip()
+        lines = ["Hi Susie.", "Do you handle this by hand today?",
+                 "What does that cost you?"]
+        with tempfile.TemporaryDirectory() as tmp:
+            self._run(tmp, t, lines, max_turns=4)
+        self.assertEqual(t.roles[2],
+                         ["system", "user", "assistant", "user", "assistant", "user"])
+        for roles in t.roles:
+            self.assertTrue(all(a != b for a, b in zip(roles, roles[1:])),
+                            f"consecutive same-role turns: {roles}")
+
+    def test_three_dead_turns_latch_the_offline_persona(self):
+        # Retrying forever would stall every turn: after 3 consecutive dead
+        # turns the call stays offline for the rest of the call.
+        class _DeadAfterPickup:
+            def __init__(self):
+                self.calls = 0
+
+            def __call__(self, path, payload):
+                self.calls += 1
+                if self.calls == 1:
+                    return {"choices": [{"message": {"content": "Sure, go ahead."}}]}
+                raise llm_call.OpenRouterError("offline")
+
+        t = _DeadAfterPickup()
+        buf = io.StringIO()
+        with tempfile.TemporaryDirectory() as tmp:
+            with contextlib.redirect_stdout(buf):
+                self._run(tmp, t, ["Hi Susie."] * 16)
+            md = list(Path(tmp).glob("**/report.md"))[0].read_text(encoding="utf-8")
+        self.assertIn("staying offline", buf.getvalue())
+        self.assertIn("FALLBACK", md)
+        self.assertEqual(t.calls, 4)           # pickup + 3 dead turns, then latch
 
     def test_crash_reason_lands_in_verdict_and_transcript(self):
         calls = {"n": 0}

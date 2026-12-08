@@ -1175,6 +1175,63 @@ class Pax8ReviewFixPinsTests(unittest.TestCase):
         self.assertIn("Thirty or so, small ones.", data["qualification"]["note"])
         self.assertIn("cobble it together", data["qualification"]["note"])
 
+    def test_f6_blip_then_recovery_keeps_post_recovery_letters(self):
+        # A ONE-turn network blip (buyer reply 3) must not erase qualification
+        # earned after the API comes back: rep turn 3 pairs with the live
+        # post-recovery reply and still earns DC.
+        class _BlipOnCall3:
+            def __init__(self):
+                self.calls = 0
+
+            def __call__(self, path, payload):
+                self.calls += 1
+                if self.calls == 1:
+                    return {"choices": [{"message": {"content": "Thirty seconds, go."}}]}
+                if self.calls == 2:
+                    return {"choices": [{"message": {"content": "Thirty or so, small ones."}}]}
+                if self.calls == 3:
+                    raise llm_call.OpenRouterError("network blip on turn 3")
+                if self.calls == 4:
+                    return {"choices": [{"message": {
+                        "content": "Honestly, we cobble it together across portals.",
+                    }}]}
+                return {"choices": [{"message": {
+                    "content": "Alright, Thursday works.\n[[HANGUP]]"}}]}
+
+        candidate = [
+            "Fair enough. Can I ask how many clients you're managing today?",
+            "Are you the owner?",
+            "What happens when a client needs something outside Microsoft, backup or security?",
+            "What time works to call you back for five minutes?",
+        ]
+        it = iter(candidate)
+
+        def read_line(_prompt=""):
+            try:
+                return next(it)
+            except StopIteration:
+                raise EOFError from None
+
+        with tempfile.TemporaryDirectory() as tmp:
+            old_sessions = llm_call.SESSIONS
+            llm_call.SESSIONS = Path(tmp)
+            buf = io.StringIO()
+            try:
+                with contextlib.redirect_stdout(buf):
+                    llm_call.run_llm_call(
+                        _args(brief="P1", profile="procore"),
+                        transport=_BlipOnCall3(),
+                        input_fn=read_line,
+                    )
+            finally:
+                llm_call.SESSIONS = old_sessions
+            tj = next(Path(tmp).glob("**/transcript.json"))
+            data = json.loads(tj.read_text(encoding="utf-8"))
+
+        self.assertTrue(data["fallback"])
+        self.assertEqual(data["qualification"]["letters"], ["M", "DC"])
+        self.assertIn("cobble it together", data["qualification"]["note"])
+
     # ---- F5: Inline [[HANGUP]] stripped end-to-end -------------------------
 
     def test_f5_inline_hangup_strips_marker_from_all_outputs(self):
