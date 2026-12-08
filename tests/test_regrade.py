@@ -118,6 +118,10 @@ class CliRegrade(unittest.TestCase):
             self.assertTrue(rows)
             self.assertEqual(rows[0].get("profile"), "generic_saas")
 
+    @unittest.skipUnless(
+        (ROOT / "sessions" / "history.csv").is_file(),
+        "no sessions/history.csv in a fresh checkout; this guard protects live data on a real machine",
+    )
     def test_real_sessions_dir_untouched(self):
         # Snapshot FULL content digests of the real sessions dir, not just file
         # names: a --write that rewrites history.csv or report.md in place would
