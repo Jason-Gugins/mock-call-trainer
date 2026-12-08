@@ -14,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import llm_call
 from test_ui_store import _write_session
-from ui.call_manager import CallManager
+from ui.call_manager import CallManager, CallRun
 from ui.server import create_app
 from ui.store import FileSessionStore
 
@@ -63,8 +63,8 @@ class ServerTests(unittest.TestCase):
         self.tmp.cleanup()
 
     def _wait(self, run_id, pred, timeout=20.0):
-        end = time.time() + timeout
-        while time.time() < end:
+        end = time.monotonic() + timeout
+        while time.monotonic() < end:
             snap = self.mgr.events(run_id)
             if pred(snap):
                 return snap
@@ -147,12 +147,21 @@ class ServerTests(unittest.TestCase):
             body.update(bad)
             r = self.client.post("/api/call", json=body)
             self.assertEqual(r.status_code, 400, bad)
+        for bad in ([1], "x", 5):
+            self.assertEqual(
+                self.client.post("/api/call", json=bad).status_code, 400, bad)
 
     def test_events_unknown_run_404(self):
         self.assertEqual(
             self.client.get("/api/call/nope/events").status_code, 404)
         self.assertEqual(
             self.client.post("/api/call/nope/stop").status_code, 404)
+
+    def test_int_args_reject_non_integer(self):
+        for url in ("/api/progress?profile=generic_saas&n=abc",
+                    "/api/sessions?limit=abc",
+                    "/api/call/nope/events?after=abc"):
+            self.assertEqual(self.client.get(url).status_code, 400, url)
 
     # -- the full live-call path over HTTP -------------------------------------
 
@@ -207,8 +216,18 @@ class ServerTests(unittest.TestCase):
         self._wait(run_id, lambda s: s["state"] == "your_turn")
         self.assertEqual(self.client.post(f"/api/call/{run_id}/say",
                                           json={"text": 5}).status_code, 400)
+        self.assertEqual(self.client.post(f"/api/call/{run_id}/say",
+                                          json=[1]).status_code, 400)
         self.client.post(f"/api/call/{run_id}/stop")
         self._wait(run_id, lambda s: s["done"])
+        # voice-mode half: inject a done voice run (no worker/mic) -> say 400
+        voice = CallRun(id="voicerun1234", mode="voice", brief="A1",
+                        difficulty="normal", profile="generic_saas",
+                        persona="Susie", created_ts=time.time(), done=True)
+        self.mgr.active = voice
+        r = self.client.post(f"/api/call/{voice.id}/say", json={"text": "hi"})
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("text-mode", r.get_json()["error"])
 
 
 if __name__ == "__main__":

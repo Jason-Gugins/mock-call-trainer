@@ -149,6 +149,8 @@ def create_app(store=None, manager=None) -> Flask:
     @app.post("/api/call")
     def api_call_start():
         cfg = request.get_json(silent=True) or {}
+        if not isinstance(cfg, dict):
+            return jsonify({"error": "JSON object body required"}), 400
         mode = cfg.get("mode", "voice")
         if mode not in ("voice", "text"):
             return jsonify({"error": "mode must be voice or text"}), 400
@@ -221,6 +223,8 @@ def create_app(store=None, manager=None) -> Flask:
     @app.post("/api/call/<run_id>/say")
     def api_call_say(run_id):
         cfg = request.get_json(silent=True) or {}
+        if not isinstance(cfg, dict):
+            return jsonify({"error": "JSON object body required"}), 400
         if not isinstance(cfg.get("text"), str):
             return jsonify({"error": "text (string) is required"}), 400
         try:

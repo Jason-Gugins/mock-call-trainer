@@ -226,9 +226,10 @@ class CallManager:
         run = self.active
         if run is None:
             return {"active": None}
-        return {"active": {"run_id": run.id, "state": run.state,
-                           "done": run.done, "session_id": run.session_id,
-                           "mode": run.mode, "brief": run.brief}}
+        with run.lock:
+            return {"active": {"run_id": run.id, "state": run.state,
+                               "done": run.done, "session_id": run.session_id,
+                               "mode": run.mode, "brief": run.brief}}
 
     def shutdown(self, timeout: float = 10.0) -> None:
         """atexit hook: a server Ctrl+C mid-call still saves a PARTIAL."""
