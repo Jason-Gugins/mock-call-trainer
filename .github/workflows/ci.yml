@@ -7,6 +7,13 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
+    env:
+      # Windows runners default to cp1252 for redirected stdout; report text is not cp1252-encodable.
+      PYTHONUTF8: "1"
+      # FAKE values. The client only checks non-empty (openrouter_client.py:40,114) and every test
+      # injects a fake transport, so no HTTP call is made. Never put a real key here.
+      OPENROUTER_API_KEY: "***"
+      ZAI_API_KEY: "***"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
