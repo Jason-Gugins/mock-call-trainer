@@ -95,11 +95,23 @@ class LlmCallState:
     observer: object = None            # UI event sink; None = CLI (no events)
     last_buyer_reply: str = ""         # buyer's final reply (even on hangup/EOF/cap)
     fallback_from_turn: int = 0        # 0 = never; 1-based first scripted turn
+    scripted_buyer_turns: List[int] = field(default_factory=list)
+    # 1-based BUYER reply indices spoken by the offline persona, not the brief's
+    # character. Qualification credits a rep turn only when the buyer reply it
+    # is paired with was live, so a one-turn blip does not erase later pulls.
+    dead_turns: int = 0                # consecutive buyer turns the API missed
+    offline_latched: bool = False      # breaker tripped: no more API attempts
 
 
 # --------------------------------------------------------------------------
 # Buyer side
 # --------------------------------------------------------------------------
+
+# A blip costs one turn; a dead endpoint must not stall every turn for the rest
+# of the call. After this many CONSECUTIVE dead buyer turns the call stays
+# offline (the breaker resets on any live reply).
+OFFLINE_AFTER_DEAD_TURNS = 3
+
 
 def _scripted_line(state: LlmCallState) -> str:
     """Next line from the offline persona script, clamped at the last stage."""
@@ -120,10 +132,15 @@ def _next_buyer_line(state: LlmCallState, messages: List[Dict],
 
     provider: "openrouter" (default) or "zai" — the Z.ai Coding Plan endpoint
     runs the buyer brain on the subscription instead of OpenRouter credits.
-    Only the chat call is API-bound. On OpenRouterError: one warning, the
-    offline scripted persona takes over for the rest of the call (not the
-    brief's character), and the report is stamped FALLBACK."""
-    if state.fallback:
+    Only the chat call is API-bound, and the client already retries transient
+    failures. If it still raises OpenRouterError, the offline scripted persona
+    stands in for THIS turn (not the brief's character) and the next turn tries
+    the API again; the report is stamped FALLBACK either way. After
+    OFFLINE_AFTER_DEAD_TURNS consecutive dead turns the breaker latches and the
+    scripted persona finishes the call without further attempts."""
+    buyer_idx = len(state.turns) + 1      # 1-based index of THIS buyer reply
+    if state.offline_latched:
+        state.scripted_buyer_turns.append(buyer_idx)
         return _scripted_line(state)
     messages.append({"role": "user", "content": riq_prompts.build_turn_message(
         candidate_text, warmth, turn, max_turns)})
@@ -136,14 +153,37 @@ def _next_buyer_line(state: LlmCallState, messages: List[Dict],
         state.fallback = True
         if not state.fallback_from_turn:
             state.fallback_from_turn = max(1, len(state.turns))
-        state.script = persona.build_script(difficulty, script_rng, profile)
-        print("  [buyer] the buyer API is unreachable -- the scripted offline "
-              "persona finishes this call (not the brief's character). "
-              "The rep still grades against the brief.")
+        state.scripted_buyer_turns.append(buyer_idx)
+        state.dead_turns += 1
+        if not state.script:
+            state.script = persona.build_script(difficulty, script_rng, profile)
+        if state.dead_turns >= OFFLINE_AFTER_DEAD_TURNS:
+            state.offline_latched = True
+            print(f"  [buyer] the buyer API is still unreachable after "
+                  f"{state.dead_turns} turns -- staying offline for the rest of "
+                  "the call: the scripted persona (not the brief's character) "
+                  "finishes it. The rep still grades against the brief.")
+            note = ("buyer API unreachable -- staying offline for the rest of "
+                    "the call")
+        else:
+            print("  [buyer] the buyer API is unreachable -- the scripted offline "
+                  "persona stands in for this turn (not the brief's character). "
+                  "The rep still grades against the brief. Trying again next turn.")
+            note = ("buyer API unreachable -- scripted persona stands in for "
+                    "this turn")
         if state.observer is not None:
-            state.observer.on_note("fallback",
-                                   "buyer API unreachable -- scripted persona finishes the call")
-        return _scripted_line(state)
+            state.observer.on_note("fallback", note)
+        line = _scripted_line(state)
+        # The stand-in line MUST enter the history: without it the next live
+        # call would send two consecutive user turns.
+        messages.append({"role": "assistant", "content": line})
+        return line
+    if state.dead_turns:
+        state.dead_turns = 0
+        print("  [buyer] API back -- continuing as the brief's character.")
+        if state.observer is not None:
+            state.observer.on_note("recovered",
+                                   "buyer API back -- live character resumed")
     messages.append({"role": "assistant", "content": raw})
     return raw
 
@@ -203,7 +243,8 @@ def _persist(outdir: Path, session_id: str, state: LlmCallState, brief,
             or getattr(brief, "meddic", None) is not None):
         qual_letters, qual_note = qualify.pull_captured(
             brief, state.turns, state.last_buyer_reply,
-            fallback_from_turn=state.fallback_from_turn)
+            fallback_from_turn=state.fallback_from_turn,
+            scripted_buyer_turns=state.scripted_buyer_turns)
         qualification = {"letters": qual_letters, "note": qual_note}
         report.qualification = qualification
         print(f"\n  {qual_note}")

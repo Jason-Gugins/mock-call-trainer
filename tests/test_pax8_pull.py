@@ -1229,8 +1229,13 @@ class Pax8ReviewFixPinsTests(unittest.TestCase):
             data = json.loads(tj.read_text(encoding="utf-8"))
 
         self.assertTrue(data["fallback"])
-        self.assertEqual(data["qualification"]["letters"], ["M", "DC"])
+        # M is pre-blip; DC and DP are earned AFTER the API comes back (DP from
+        # the live hangup reply paired with the final callback question). The
+        # blip turn itself ("Are you the owner?") earns nothing: its paired
+        # buyer reply was the offline stand-in.
+        self.assertEqual(data["qualification"]["letters"], ["M", "DC", "DP"])
         self.assertIn("cobble it together", data["qualification"]["note"])
+        self.assertIn("Thursday works", data["qualification"]["note"])
 
     # ---- F5: Inline [[HANGUP]] stripped end-to-end -------------------------
 

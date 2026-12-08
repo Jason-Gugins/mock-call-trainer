@@ -491,6 +491,7 @@ def pull_captured(
     turns: Sequence,
     last_buyer_reply: str = "",
     fallback_from_turn: int = 0,
+    scripted_buyer_turns: Sequence = (),
 ) -> Tuple[List[str], str]:
     """Detect MEDDIC qualification pulls on candidate turns paired with buyer replies.
 
@@ -498,16 +499,31 @@ def pull_captured(
     last, and with `last_buyer_reply` for the final turn (because a buyer
     reply that ends the call never creates a subsequent Turn).
 
-    `fallback_from_turn` (1-based; 0 = no fallback) bounds grading to live
-    pre-fallback turns only. If fallback happened before any live turn had a
-    live reply (`fallback_from_turn == 1`), pull capture is skipped.
+    `scripted_buyer_turns` lists the 1-based BUYER reply indices that came from
+    the offline persona rather than the brief's character; a rep turn earns
+    credit only when the buyer reply it pairs with was live. That lets a
+    one-turn API blip recover without erasing qualification pulled afterwards.
+    With no explicit list, `fallback_from_turn` (1-based; 0 = no fallback)
+    keeps its original meaning: every buyer reply from `fallback_from_turn + 1`
+    onward is treated as scripted. If no rep turn has a live reply to pair
+    with, pull capture is skipped.
 
     Returns `(letters_found, note)` where `letters_found` is the ordered list
     of distinct MEDDIC letters captured and `note` is the formatted console /
     handoff summary (or a coach line when no post-hook letters were captured).
     """
     turn_list = list(turns)
-    if fallback_from_turn == 1:
+    n = len(turn_list)
+    if scripted_buyer_turns:
+        dead = {int(i) for i in scripted_buyer_turns}
+    elif fallback_from_turn > 0:
+        dead = set(range(fallback_from_turn + 1, n + 3))
+    else:
+        dead = set()
+
+    # Rep turn i (0-based) pairs with buyer reply i+2 (1-based); the final rep
+    # turn pairs with last_buyer_reply, i.e. buyer reply n+1.
+    if dead and not any((i + 2) not in dead for i in range(n)):
         return [], "qualification skipped — scripted fallback (not the brief's character)"
 
     hint_targets = _hint_content_targets(brief)
@@ -517,14 +533,15 @@ def pull_captured(
     hook_mirror_seen = False
 
     for i, turn in enumerate(turn_list):
-        if fallback_from_turn > 0 and (i + 1) >= fallback_from_turn:
-            break
-
         cand_text = getattr(turn, "text", "") or ""
         if i + 1 < len(turn_list):
             buyer_reply = getattr(turn_list[i + 1], "pm_line", "") or ""
+            buyer_idx = i + 2
         else:
             buyer_reply = last_buyer_reply or ""
+            buyer_idx = n + 1
+        if buyer_idx in dead:
+            continue        # offline stand-in reply: no qualification credit
 
         sents = _split_sentences(cand_text)
         hook_sents = [s for s in sents if _is_hook_sentence(s, hint_targets)]

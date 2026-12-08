@@ -288,8 +288,9 @@ def render_console(rep: RiqReport) -> str:
     L.append("=" * 72)
     L.append("")
     if rep.fallback:
-        L.append("  FALLBACK -- the buyer API died mid-call; the scripted offline")
-        L.append("  persona finished the call. The rep still grades, compare away.")
+        L.append("  FALLBACK -- the buyer API was unreachable for at least one turn;")
+        L.append("  the scripted offline persona stood in for those turns (not the")
+        L.append("  brief's character). The rep still grades, compare away.")
         L.append("")
     L.append(_brief_card(rep))
     L.append("")
@@ -319,8 +320,9 @@ def render_console(rep: RiqReport) -> str:
 def render_markdown(rep: RiqReport, session_id: str, wav_name: str = "") -> str:
     L = [f"# RIQ cold call debrief [{rep.brief_id}] - Session {session_id}", ""]
     if rep.fallback:
-        L.append("> **FALLBACK** — the buyer API died mid-call; the scripted "
-                 "offline persona finished this call.")
+        L.append("> **FALLBACK** — the buyer API was unreachable for at least one "
+                 "turn; the scripted offline persona stood in for those turns "
+                 "(not the brief's character).")
         L.append("")
     L.append(f"- **Buyer:** {rep.persona}")
     L.append(f"- **Difficulty:** {rep.difficulty}")
