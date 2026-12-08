@@ -1,5 +1,5 @@
 """Pax8 RIQ drill pack: qualify.py pull banks/addendum, schema extensions,
-and P1-P2 briefs."""
+and P1-P5 briefs."""
 from __future__ import annotations
 
 import argparse
@@ -126,6 +126,151 @@ class P2IncumbentTests(unittest.TestCase):
         self.assertIn("triple cloud growth", s.evidence)
         self.assertIn("forty one percent", s.evidence)
         self.assertIn("twenty two percent EBITDA", s.evidence)
+
+
+class P3MarginSkepticTests(unittest.TestCase):
+    def setUp(self):
+        self.p3 = B.get_brief("P3")
+
+    def test_identity_and_pack_fields(self):
+        self.assertEqual(self.p3.pack, "pax8")
+        self.assertEqual(self.p3.caller_company, "Pax8")
+        self.assertEqual(self.p3.persona, "Priya")
+        self.assertEqual(self.p3.pickup, "Make it fast.")
+        self.assertEqual(self.p3.pull, "M,I")
+        self.assertIn(
+            "what would a marketplace have to save you a month to be worth "
+            "the switch?",
+            self.p3.challenge_hint.lower(),
+        )
+        for pat in self.p3.riq_terms["R"] + self.p3.riq_terms["I"]:
+            re.compile(pat)
+
+    def test_meddic_facts_populated(self):
+        self.assertIsInstance(self.p3.meddic, B.MeddicFacts)
+        self.assertEqual(
+            self.p3.meddic.metrics,
+            "Five hundred dollars and my Saturdays back.",
+        )
+        self.assertIn("Five hundred dollars and my Saturdays back",
+                      self.p3.meddic.decision_criteria)
+        self.assertIn("switching distributors is a pain",
+                      self.p3.meddic.pain_echo)
+        self.assertIn("Saturdays", self.p3.meddic.pain_echo)
+
+    def test_scenario_verbatim(self):
+        self.assertEqual(len(self.p3.scenarios), 1)
+        s = self.p3.scenarios[0]
+        self.assertEqual(s.id, "P3-S3")
+        self.assertEqual(s.position, "after_opener")
+        self.assertEqual(s.setup, "Right after the opener.")
+        self.assertEqual(
+            s.objection,
+            "I don't know, a few hundred? And switching distributors is a pain.",
+        )
+        self.assertIn("Braden Business Systems", s.evidence)
+        self.assertIn("full time job", s.evidence)
+        self.assertIn("forty percent year over year", s.evidence)
+        self.assertIn("doubled in three years", s.evidence)
+
+    def test_brief_evidence_is_braden_close_proof(self):
+        self.assertEqual(len(self.p3.evidence), 1)
+        self.assertIn("Braden Business Systems", self.p3.evidence[0])
+        self.assertIn("automated billing", self.p3.evidence[0])
+
+
+class P4SmallShopTests(unittest.TestCase):
+    def setUp(self):
+        self.p4 = B.get_brief("P4")
+
+    def test_identity_and_pack_fields(self):
+        self.assertEqual(self.p4.pack, "pax8")
+        self.assertEqual(self.p4.caller_company, "Pax8")
+        self.assertEqual(self.p4.persona, "Tom")
+        self.assertEqual(self.p4.pickup, "Go ahead.")
+        self.assertEqual(self.p4.pull, "M,E")
+        self.assertIn(
+            "who is helping your clients turn ai into results, you, or the "
+            "internet?",
+            self.p4.challenge_hint.lower(),
+        )
+        for pat in self.p4.riq_terms["R"] + self.p4.riq_terms["I"]:
+            re.compile(pat)
+
+    def test_meddic_facts_populated(self):
+        self.assertIsInstance(self.p4.meddic, B.MeddicFacts)
+        self.assertEqual(self.p4.meddic.metrics,
+                         "Twenty two, all small offices.")
+        self.assertEqual(self.p4.meddic.economic_buyer,
+                         "That's... me, I guess?")
+
+    def test_scenario_verbatim(self):
+        self.assertEqual(len(self.p4.scenarios), 1)
+        s = self.p4.scenarios[0]
+        self.assertEqual(s.id, "P4-S4")
+        self.assertEqual(s.position, "after_opener")
+        self.assertEqual(s.setup, "Right after the opener.")
+        self.assertEqual(
+            s.objection,
+            ("That's... me, I guess? But we're a three-person shop, too "
+             "small for a marketplace or whatever this is."),
+        )
+        self.assertIn("Academy", s.evidence)
+        self.assertIn("nine thousand partner organizations", s.evidence)
+        self.assertIn("F1 Information Technologies", s.evidence)
+        self.assertIn("forty one percent sales increase", s.evidence)
+
+    def test_brief_evidence_is_academy_and_f1_close_proof(self):
+        self.assertEqual(len(self.p4.evidence), 1)
+        self.assertIn("Academy", self.p4.evidence[0])
+        self.assertIn("F1 Information Technologies", self.p4.evidence[0])
+
+
+class P5EmailBrushOffTests(unittest.TestCase):
+    def setUp(self):
+        self.p5 = B.get_brief("P5")
+
+    def test_identity_and_pack_fields(self):
+        self.assertEqual(self.p5.pack, "pax8")
+        self.assertEqual(self.p5.caller_company, "Pax8")
+        self.assertEqual(self.p5.persona, "Elena")
+        self.assertIn("ops lead", self.p5.title.lower())
+        self.assertIn("gatekeeper", self.p5.title.lower())
+        self.assertEqual(self.p5.pickup, "Just send me information.")
+        self.assertEqual(self.p5.pull, "DC")
+        self.assertIn(
+            "how many hours a month does your team spend just reconciling "
+            "vendor invoices?",
+            self.p5.challenge_hint.lower(),
+        )
+        for pat in self.p5.riq_terms["R"] + self.p5.riq_terms["I"]:
+            re.compile(pat)
+
+    def test_meddic_facts_populated(self):
+        self.assertIsInstance(self.p5.meddic, B.MeddicFacts)
+        self.assertEqual(
+            self.p5.meddic.decision_criteria,
+            "The billing, honestly. We waste hours on it.",
+        )
+
+    def test_scenario_verbatim_and_empty_evidence(self):
+        self.assertEqual(len(self.p5.scenarios), 1)
+        s = self.p5.scenarios[0]
+        self.assertEqual(s.id, "P5-S5")
+        self.assertEqual(s.position, "after_hook")
+        self.assertEqual(
+            s.setup,
+            "The hook has barely started when the brush-off lands.",
+        )
+        self.assertEqual(s.objection, "Just send me information.")
+        # The pack: the win is the scoped email — "no pitch inside the
+        # agreement". The evidence field stays EMPTY; a coaching note is
+        # forbidden here.
+        self.assertEqual(s.evidence, "")
+        self.assertEqual(s.source, "Pax8 RIQ Master Framework Script 5")
+
+    def test_brief_evidence_empty_no_pitch_inside_the_agreement(self):
+        self.assertEqual(self.p5.evidence, [])
 
 
 class QualifyConstantsAndBanksTests(unittest.TestCase):
@@ -273,6 +418,46 @@ class NumberNormalizationAndPullCapturedTests(unittest.TestCase):
         self.assertEqual(letters, ["DC"])
         self.assertIn("Ingram", note)
 
+    def test_pull_captured_script3_margin_skeptic(self):
+        p3 = B.get_brief("P3")
+        turns = [
+            _turn(1, "Make it fast.",
+                  "What would a marketplace have to save you a month to be "
+                  "worth the switch?"),
+        ]
+        letters, note = Q.pull_captured(
+            p3, turns, "Honestly? Five hundred dollars and my Saturdays back.",
+        )
+        self.assertIn("M", letters)
+        self.assertIn("Five hundred dollars and my Saturdays back", note)
+
+    def test_pull_captured_script4_small_shop(self):
+        p4 = B.get_brief("P4")
+        turns = [
+            _turn(1, "Go ahead.",
+                  "Fair enough. Can I ask how many clients you're managing "
+                  "right now?"),
+            _turn(2, "Twenty two, all small offices.",
+                  "Twenty two clients. Are you the owner?"),
+        ]
+        letters, note = Q.pull_captured(p4, turns, "That's... me, I guess?")
+        self.assertEqual(letters, ["M", "E"])
+        self.assertIn("Twenty two", note)
+        self.assertIn("That's... me, I guess?", note)
+
+    def test_pull_captured_script5_email_brush_off(self):
+        p5 = B.get_brief("P5")
+        turns = [
+            _turn(1, "Just send me information.",
+                  "Happy to. So it isn't a brochure, what's the one thing "
+                  "worth covering, the billing side or the AI piece?"),
+        ]
+        letters, note = Q.pull_captured(
+            p5, turns, "The billing, honestly. We waste hours on it.",
+        )
+        self.assertEqual(letters, ["DC"])
+        self.assertIn("The billing, honestly", note)
+
 
 class Pax8AddendumAndPrimerTests(unittest.TestCase):
     def test_pax8_addendum_content_for_p1(self):
@@ -298,7 +483,7 @@ class Pax8AddendumAndPrimerTests(unittest.TestCase):
         self.assertEqual(Q.pax8_addendum(B.get_brief("A1")), "")
 
     def test_whisper_primer_for_pax8_briefs(self):
-        for bid in ("P1", "P2"):
+        for bid in ("P1", "P2", "P3", "P4", "P5"):
             with self.subTest(brief=bid):
                 primer = B.whisper_primer_for(B.get_brief(bid))
                 for term in ("MSP", "CSP", "Pax8", "Ingram", "PSA", "seats",

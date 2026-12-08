@@ -1042,6 +1042,197 @@ BRIEFS: List[RiqBrief] = [
         ),
         pull="DC",
     ),
+    RiqBrief(
+        id="P3",
+        persona="Priya",
+        title="Owner of a lean six-person MSP",
+        company_desc=("a lean six-person MSP watching every dollar, where "
+                      "Saturdays are work days and switching distributors "
+                      "feels like a pain"),
+        external_trigger=("Distributors take their cut, portals eat team "
+                          "time, and every seat a client buys direct is "
+                          "revenue the MSP never sees"),
+        internal_signal=("a lean six-person shop watching every dollar where "
+                         "Saturdays are work days"),
+        challenge_hint=("What would a marketplace have to save you a month to "
+                        "be worth the switch?"),
+        status_quo=("I don't know, a few hundred? And switching distributors "
+                    "is a pain. Honestly? Five hundred dollars and my "
+                    "Saturdays back."),
+        pains=[
+            "switching distributors is a pain",
+            "losing my Saturdays to vendor reconciliation and billing admin",
+            "distributors taking their cut while portals eat team time",
+        ],
+        objections=[
+            "I don't know, a few hundred? And switching distributors is a pain.",
+            "Honestly? Five hundred dollars and my Saturdays back.",
+            "We're fine where we are, thanks.",
+            "Just send me something to look at.",
+        ],
+        pickup="Make it fast.",
+        play="Margin Skeptic / The Switching-Math Play",
+        riq_terms={
+            "R": [r"\bmargin\b", r"\bdistributors?\b", r"\bportals?\b",
+                  r"\bdirect\b", r"\brevenue\b"],
+            "I": [r"\blean\b", r"\bsix-?person\b|\b6-?person\b",
+                  r"\bsaturdays?\b", r"\bfive hundred\b|\b500\b",
+                  r"\bswitch(?:ing)?\b"],
+        },
+        source="Pax8 RIQ Master Framework Script 3",
+        pack="pax8",
+        evidence=[
+            "Braden Business Systems said reconciliation across vendors used "
+            "to be a full time job, they moved to Pax8's automated billing, "
+            "and they've grown forty percent year over year and doubled in "
+            "three years.",
+        ],
+        scenarios=[
+            ObjectionScenario(
+                id="P3-S3",
+                position="after_opener",
+                setup="Right after the opener.",
+                objection=("I don't know, a few hundred? And switching "
+                           "distributors is a pain."),
+                evidence=("Braden Business Systems said reconciliation across "
+                          "vendors used to be a full time job, they moved to "
+                          "Pax8's automated billing, and they've grown forty "
+                          "percent year over year and doubled in three "
+                          "years."),
+                source="Pax8 RIQ Master Framework Script 3",
+            ),
+        ],
+        caller_company="Pax8",
+        meddic=MeddicFacts(
+            metrics="Five hundred dollars and my Saturdays back.",
+            decision_criteria="Five hundred dollars and my Saturdays back.",
+            pain_echo="switching distributors is a pain; my Saturdays",
+        ),
+        pull="M,I",
+    ),
+    RiqBrief(
+        id="P4",
+        persona="Tom",
+        title="Owner-operator of a three-person MSP",
+        company_desc=("a three-person MSP with twenty-two small business "
+                      "clients, all small offices, run by an owner-operator "
+                      "who owns the place and wears every hat"),
+        external_trigger=("Pax8's own launch announcement says around six in "
+                          "ten small businesses now say AI is required to "
+                          "stay competitive, and very few of them can show a "
+                          "return on it yet"),
+        internal_signal=("a three-person shop with twenty-two small business "
+                         "clients who are about to start asking about AI"),
+        challenge_hint=("Who is helping your clients turn AI into results, "
+                        "you, or the internet?"),
+        status_quo=("That's... me, I guess? But we're a three-person shop, "
+                    "too small for a marketplace or whatever this is. Twenty "
+                    "two, all small offices."),
+        pains=[
+            "the whole AI wave landing on a three-person shop",
+            "twenty-two small office clients about to start asking about AI",
+            "feeling too small to take on a whole cloud marketplace alone",
+        ],
+        objections=[
+            "That's... me, I guess? But we're a three-person shop, too small "
+            "for a marketplace or whatever this is.",
+            "We're too small for a marketplace.",
+            "We're fine where we are, thanks.",
+            "Just send me something to look at.",
+        ],
+        pickup="Go ahead.",
+        play="Small Shop / The AI-Wave Play",
+        riq_terms={
+            "R": [r"\bai\b", r"\bsix in ten\b|\b6 in 10\b|\b60\s*%",
+                  r"\bcompetitive\b", r"\breturn\b|\broi\b", r"\bwave\b"],
+            "I": [r"\bthree-?person\b|\b3-?person\b",
+                  r"\bsmall shop\b|\bsmall offices?\b",
+                  r"\btwenty[- ]two\b|\b22\b", r"\bclients?\b", r"\basking\b"],
+        },
+        source="Pax8 RIQ Master Framework Script 4",
+        pack="pax8",
+        evidence=[
+            "That's exactly who the Academy was built for, it has trained "
+            "over nine thousand partner organizations, and a cautious MSP "
+            "like yours, F1 Information Technologies, took the sales courses "
+            "and reported a forty one percent sales increase.",
+        ],
+        scenarios=[
+            ObjectionScenario(
+                id="P4-S4",
+                position="after_opener",
+                setup="Right after the opener.",
+                objection=("That's... me, I guess? But we're a three-person "
+                           "shop, too small for a marketplace or whatever "
+                           "this is."),
+                evidence=("That's exactly who the Academy was built for, it "
+                          "has trained over nine thousand partner "
+                          "organizations, and a cautious MSP like yours, F1 "
+                          "Information Technologies, took the sales courses "
+                          "and reported a forty one percent sales increase."),
+                source="Pax8 RIQ Master Framework Script 4",
+            ),
+        ],
+        caller_company="Pax8",
+        meddic=MeddicFacts(
+            metrics="Twenty two, all small offices.",
+            economic_buyer="That's... me, I guess?",
+            pain_echo="three-person shop, too small for a marketplace",
+        ),
+        pull="M,E",
+    ),
+    RiqBrief(
+        id="P5",
+        persona="Elena",
+        title="Ops lead at a ten-person MSP, gatekeeper to the owner",
+        company_desc=("a ten-person MSP billing dozens of clients monthly, "
+                      "where the ops lead is mid-task and acts as gatekeeper "
+                      "to the owner"),
+        external_trigger=("MSPs her size typically juggle vendor portals and "
+                          "the invoices that come with them"),
+        internal_signal="a ten-person shop billing dozens of clients monthly",
+        challenge_hint=("How many hours a month does your team spend just "
+                        "reconciling vendor invoices?"),
+        status_quo=("Just send me information. The billing, honestly. We "
+                    "waste hours on it."),
+        pains=[
+            "wasting hours every month reconciling vendor invoices",
+            "juggling vendor portals and invoices for dozens of clients",
+            "mid-task ops workload with no patience for a generic brochure",
+        ],
+        objections=[
+            "Just send me information.",
+            "The billing, honestly. We waste hours on it.",
+            "Fine, send it.",
+            "I'm mid-task, just email me something.",
+        ],
+        pickup="Just send me information.",
+        play="Email Brush-Off / The Scoped-Email Play",
+        riq_terms={
+            "R": [r"\bportals?\b", r"\binvoices?\b", r"\bbilling\b",
+                  r"\badmin\b", r"\breconcil\w*\b"],
+            "I": [r"\bten-?person\b|\b10-?person\b", r"\bdozens\b",
+                  r"\bhours?\b", r"\bmonthly\b", r"\bvendor invoices?\b"],
+        },
+        source="Pax8 RIQ Master Framework Script 5",
+        pack="pax8",
+        scenarios=[
+            ObjectionScenario(
+                id="P5-S5",
+                position="after_hook",
+                setup="The hook has barely started when the brush-off lands.",
+                objection="Just send me information.",
+                evidence="",                       # the pack: no pitch inside
+                source="Pax8 RIQ Master Framework Script 5",  # the agreement
+            ),
+        ],
+        caller_company="Pax8",
+        meddic=MeddicFacts(
+            decision_criteria="The billing, honestly. We waste hours on it.",
+            pain_echo="waste hours on billing",
+        ),
+        pull="DC",
+    ),
 ]
 
 
