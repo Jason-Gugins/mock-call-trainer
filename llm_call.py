@@ -48,6 +48,7 @@ import numpy as np
 import grader
 import persona
 import profiles
+import qualify
 import riq_briefs
 import riq_grade
 import riq_prompts
@@ -92,6 +93,7 @@ class LlmCallState:
     tts_warned: bool = False           # the SAPI warning prints once per rep
     crash: str = ""                    # exception repr when the net catches one
     observer: object = None            # UI event sink; None = CLI (no events)
+    last_buyer_reply: str = ""         # buyer's final reply (even on hangup/EOF/cap)
 
 
 # --------------------------------------------------------------------------
@@ -192,6 +194,15 @@ def _persist(outdir: Path, session_id: str, state: LlmCallState, brief,
         report.verdict += f" CRASH: {state.crash}"
     print(riq_grade.render_console(report))
 
+    qualification = None
+    if (getattr(brief, "pack", "") == "pax8"
+            or getattr(brief, "pull", "")
+            or getattr(brief, "meddic", None) is not None):
+        qual_letters, qual_note = qualify.pull_captured(
+            brief, state.turns, state.last_buyer_reply)
+        qualification = {"letters": qual_letters, "note": qual_note}
+        print(f"\n  {qual_note}")
+
     wrote_audio = False
     if not text_mode:
         parts = [s for s in state.segments if s.size]
@@ -224,16 +235,20 @@ def _persist(outdir: Path, session_id: str, state: LlmCallState, brief,
 
     # Machine-readable per-rep transcript (written regardless of text_mode):
     # ab_diff.py reads this to replay two same-brief reps side by side.
+    transcript_data = {
+        "session": session_id, "kind": "llm", "brief": report.brief_id,
+        "difficulty": report.difficulty, "model": report.model,
+        "fallback": report.fallback,
+        "criteria": {c.key: c.level for c in report.criteria},
+        "leaks": {lk.key: lk.value for lk in report.leaks},
+        "verdict": report.verdict,
+        "crash": state.crash,
+        "turns": mock_call.turn_entries(state.turns),
+    }
+    if qualification is not None:
+        transcript_data["qualification"] = qualification
     (outdir / "transcript.json").write_text(json.dumps(
-        {"session": session_id, "kind": "llm", "brief": report.brief_id,
-         "difficulty": report.difficulty, "model": report.model,
-         "fallback": report.fallback,
-         "criteria": {c.key: c.level for c in report.criteria},
-         "leaks": {lk.key: lk.value for lk in report.leaks},
-         "verdict": report.verdict,
-         "crash": state.crash,
-         "turns": mock_call.turn_entries(state.turns)},
-        ensure_ascii=False, indent=1), encoding="utf-8")
+        transcript_data, ensure_ascii=False, indent=1), encoding="utf-8")
 
     riq_grade.append_llm_history(SESSIONS / HISTORY_NAME, session_id, report,
                                  brief_id=brief.id, model=state.model,
@@ -311,7 +326,9 @@ def run_llm_call(args, transport: Optional[Callable] = None, observer=None,
     messages: List[Dict] = [{"role": "system", "content": riq_prompts.build_system_prompt(
         brief, difficulty=difficulty,
         caller_company=getattr(brief, "caller_company", "") or DEFAULT_CALLER_COMPANY,
-        max_turns=max_turns, extra_context=riq_briefs.buyer_addendum(brief))}]
+        max_turns=max_turns,
+        extra_context=(riq_briefs.buyer_addendum(brief)
+                       or qualify.pax8_addendum(brief)))}]
     warmth = grader.WARMTH_START
     pause = np.zeros(int(0.35 * mock_call.SR), dtype=np.float32)
 
@@ -426,6 +443,7 @@ def run_llm_call(args, transport: Optional[Callable] = None, observer=None,
                 duration=recording.duration, internal_gaps=recording.gaps,
                 is_objection=False, objection_label="",
                 froze=recording.froze and not said))
+            state.last_buyer_reply = ""
             warmth = grader.warmth_update(warmth, grader.has_question(said))
 
             # ---- buyer reply (RAW text; meta lines still inside) ----------------
@@ -437,13 +455,18 @@ def run_llm_call(args, transport: Optional[Callable] = None, observer=None,
             if riq_prompts.is_hangup(raw):
                 # Checked on the RAW reply BEFORE anything is spoken, shown,
                 # or graded: a compliant lone [[HANGUP]] must never reach the
-                # TTS/display path. The buyer hung up — the call is over.
+                # TTS/display path. Record any spoken text before the hangup
+                # marker so two-sided pull capture can pair the final turn.
+                clean = riq_prompts.strip_meta(raw)
+                if clean:
+                    state.last_buyer_reply = clean
                 hung_up = True
                 print("\n  *click* (the buyer hung up)\n")
                 if observer is not None:
                     observer.on_note("hangup", "the buyer hung up")
                 break
             spoken = riq_prompts.strip_meta(raw)
+            state.last_buyer_reply = spoken
             print(f"{brief.persona}: {spoken}")
             if observer is not None:
                 observer.on_buyer(turn + 1, spoken)

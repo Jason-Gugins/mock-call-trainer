@@ -111,7 +111,7 @@ PITCH_MARKERS = (
     r"\bit (?:lets|let's) you\b", r"\bit tracks\b", r"\bit logs\b",
     r"\bautomatically\b", r"\bin one place\b",
     r"\b(?:the|our|a|one) platform\b", r"\bsoftware platform\b",
-    r"\bcopilot\b", r"\bprocore (?:does|handles|gives|lets|will)\b",
+    r"\bprocore'?s? copilot\b", r"\bprocore (?:does|handles|gives|lets|will)\b",
     r"\bwith procore\b", r"\bsingle source\b", r"\breal[- ]time\b",
     r"\bdashboard\b", r"\bintegrat", r"\bwe offer\b",
     r"\bour (?:software|product|tool|system)\b", r"\bfeature",

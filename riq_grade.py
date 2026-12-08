@@ -61,7 +61,9 @@ RIQ_CHALLENGE_RE = (r"\bhow (are|do|did) you (currently |actually )?"
                     r"|deploying|marketing)\b"
                     r"|\bwhat are you doing to\b|\bwhich part\b|\bwhat would make\b"
                     r"|\bhow do you fill\b|\bwhat'?s (she|he) going to\b|\bwhose\b"
-                    r"|\bis it most of\b|\bwhat failed\b|\bhow do your\b")
+                    r"|\bis it most of\b|\bwhat failed\b|\bhow do your\b"
+                    r"|\bwhat keeps your\b|\bwhat would (a |the )?\w+ have to\b"
+                    r"|\bwho is helping\b|\bhow does your team handle\b")
 
 
 @dataclass
