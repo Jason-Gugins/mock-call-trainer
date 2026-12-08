@@ -43,6 +43,27 @@ First run downloads the transcription model (~75 MB) once, then works offline.
 
 ---
 
+## Web UI (Dialtone)
+
+A local browser surface over the same trainer. The CLI stays canonical:
+every UI call runs the identical loop and saves the identical artifacts
+(`sessions/llm/<timestamp>/` + `llm_history.csv`).
+
+    .\.venv\Scripts\python.exe -m ui            # http://127.0.0.1:8765
+
+- **Practice** — progress metrics from `progress.py`, recent sessions.
+- **Setup** — voice/text mode, brief, difficulty, employer profile, buyer provider.
+- **Live call** — Dial / Talk / End call drive the same mic + Whisper + grading
+  pipeline; text mode types lines instead. One call at a time (the mic is exclusive).
+- **Reviews** — every saved full call (CLI and UI alike): scorecard, transcript,
+  listen-back audio, and the untouched `report.md`.
+
+Drills stay CLI-only for now. Storage is files today; `ui/STORE.md` documents
+the Postgres seam (`MOCKCALL_STORE=postgres`, not built yet). The server binds
+127.0.0.1 only — single local user, no auth.
+
+---
+
 ## Profiles
 
 Each profile is a `register(Profile(...))` block in `profiles.py` holding the
