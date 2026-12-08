@@ -1233,6 +1233,195 @@ BRIEFS: List[RiqBrief] = [
         ),
         pull="DC",
     ),
+    RiqBrief(
+        id="P6",
+        persona="Ray",
+        title="Owner of a nine-person MSP, mid-project",
+        company_desc=("a nine-person MSP mid-project, with an owner who is "
+                      "mid-task and slammed all week"),
+        external_trigger=("Small MSPs lose whole days to vendor admin during "
+                          "busy seasons"),
+        internal_signal=("A busy nine-person shop mid-project, which you only "
+                         "learn by listening"),
+        challenge_hint="None yet, the win is the callback",
+        status_quo=("No time this week, we're slammed. Four thirty, but make "
+                    "it quick."),
+        pains=[
+            "whole days lost to vendor admin in busy seasons",
+            "mid-project, can't step away",
+        ],
+        objections=[
+            "No time this week, we're slammed.",
+            "Four thirty, but make it quick.",
+            "I don't have time for this.",
+            "Call me back later, I'm mid-project.",
+        ],
+        pickup="No time this week, we're slammed.",
+        play="Clock Objection / The Callback Play",
+        riq_terms={
+            "R": [r"\bvendor admin\b|\badmin\b", r"\bbusy seasons?\b",
+                  r"\bwhole days?\b", r"\bslammed\b", r"\bno time\b"],
+            "I": [r"\bnine-?person\b|\b9-?person\b", r"\bmid-?project\b",
+                  r"\bmid-?task\b", r"\bfour thirty\b|\b4:?30\b",
+                  r"\bcallback\b|\bcall back\b"],
+        },
+        source="Pax8 RIQ Master Framework Script 6",
+        pack="pax8",
+        scenarios=[
+            ObjectionScenario(
+                id="P6-S6",
+                position="after_opener",
+                setup="The first thing he says after your opener.",
+                objection="No time this week, we're slammed.",
+                evidence="",                       # the callback is the win
+                source="Pax8 RIQ Master Framework Script 6",
+            ),
+        ],
+        caller_company="Pax8",
+        meddic=MeddicFacts(
+            decision_process="Four thirty, but make it quick.",
+            pain_echo="slammed, mid-project",
+        ),
+        pull="DP",
+    ),
+    RiqBrief(
+        id="P7",
+        persona="Sofia",
+        title="Ops lead at a fifteen-person Microsoft-heavy MSP",
+        company_desc=("a fifteen-person Microsoft-heavy MSP whose small "
+                      "business clients have started asking what Copilot "
+                      "actually does while the team is still figuring out "
+                      "Copilot themselves"),
+        external_trigger=("Pax8's own launch announcement says around six in "
+                          "ten small businesses now say AI is required to "
+                          "stay competitive, and very few of them can show a "
+                          "return on it yet"),
+        internal_signal=("Their clients have started asking them what Copilot "
+                         "actually does"),
+        challenge_hint=("Who is helping your clients turn AI into results, "
+                        "you, or the internet?"),
+        status_quo=("Nobody yet, honestly. We're still figuring out Copilot "
+                    "ourselves. Four or five clients have asked about it so "
+                    "far."),
+        pains=[
+            "still figuring out Copilot ourselves with no answer yet",
+            "four or five clients already asking what Copilot actually does",
+            "AI gap where competitors can get into Microsoft-heavy accounts",
+        ],
+        objections=[
+            "Nobody yet, honestly. We're still figuring out Copilot ourselves.",
+            "Four or five clients have asked, and we still don't have an answer.",
+            "We're fine where we are, thanks.",
+            "Just send me something to look at.",
+        ],
+        pickup="Go.",
+        play="AI Wave / The AI-Gap Play",
+        riq_terms={
+            "R": [r"\bai\b", r"\bsix in ten\b|\b6 in 10\b|\b60\s*%",
+                  r"\bcompetitive\b", r"\breturn\b|\broi\b",
+                  r"\bgap\b|\bwave\b"],
+            "I": [r"\bcopilot\b", r"\bfifteen-?person\b|\b15-?person\b",
+                  r"\bmicrosoft\b", r"\bfour or five\b|\b4 or 5\b",
+                  r"\basking\b"],
+        },
+        source="Pax8 RIQ Master Framework Script 7",
+        pack="pax8",
+        evidence=[
+            "LeafTech was in the same seat, they became their own first "
+            "Copilot customer with Pax8's guidance, cut time on client "
+            "follow-up by seventy five percent, and now their clients see ROI "
+            "in ninety days.",
+        ],
+        scenarios=[
+            ObjectionScenario(
+                id="P7-S7",
+                position="after_opener",
+                setup="Right after the opener.",
+                objection=("Nobody yet, honestly. We're still figuring out "
+                           "Copilot ourselves."),
+                evidence=("LeafTech was in the same seat, they became their "
+                          "own first Copilot customer with Pax8's guidance, "
+                          "cut time on client follow-up by seventy five "
+                          "percent, and now their clients see ROI in ninety "
+                          "days."),
+                source="Pax8 RIQ Master Framework Script 7",
+            ),
+        ],
+        caller_company="Pax8",
+        meddic=MeddicFacts(
+            metrics="Four or five clients asking.",
+            champion="the clients asking",
+            pain_echo="Nobody yet — still figuring out Copilot ourselves",
+        ),
+        pull="C,M,I",
+    ),
+    RiqBrief(
+        id="P8",
+        persona="Grace",
+        title="Owner of a five-person MSP supporting clinics",
+        company_desc=("a five-person MSP supporting healthcare clinics, where "
+                      "downtime harms patients, not just wallets, and big "
+                      "migrations feel too risky for a small team"),
+        external_trigger=("Healthcare migrations are the ones where downtime "
+                          "is measured in patient safety, and most small MSPs "
+                          "carry that fear on every big project"),
+        internal_signal="Their site says they support clinics",
+        challenge_hint=("When a client needs to move off an old platform, how "
+                        "does your team handle the risk question?"),
+        status_quo=("Carefully. Honestly, we turn down big migrations "
+                    "sometimes. A four-hundred-user group practice moving to "
+                    "Azure. Too risky for five of us."),
+        pains=[
+            "turning down big migrations because they are too risky for a five-person team",
+            "downtime measured in patient safety on healthcare clinic migrations",
+            "passing on a four-hundred-user group practice moving to Azure",
+        ],
+        objections=[
+            "Carefully. Honestly, we turn down big migrations sometimes.",
+            "A four-hundred-user group practice moving to Azure. Too risky for five of us.",
+            "We're fine where we are, thanks.",
+            "Just send me something to look at.",
+        ],
+        pickup="Go ahead.",
+        play="Regulated Vertical / The Project-Risk Play",
+        riq_terms={
+            "R": [r"\bhealthcare\b", r"\bmigrations?\b", r"\bdowntime\b",
+                  r"\bpatient safety\b", r"\bproject risk\b|\brisk\b"],
+            "I": [r"\bclinics?\b", r"\bfive-?person\b|\b5-?person\b",
+                  r"\bazure\b", r"\bfour-?hundred\b|\b400\b",
+                  r"\bturn down\b|\bpassed on\b"],
+        },
+        source="Pax8 RIQ Master Framework Script 8",
+        pack="pax8",
+        evidence=[
+            "NexusTek, a national MSP, took a nine hundred employee "
+            "healthcare client off Google Workspace through Pax8, the whole "
+            "thing ran in two weeks with zero downtime for patients, and "
+            "their client saw a fifteen percent productivity increase after.",
+        ],
+        scenarios=[
+            ObjectionScenario(
+                id="P8-S8",
+                position="after_opener",
+                setup="Right after the opener.",
+                objection=("Carefully. Honestly, we turn down big migrations "
+                           "sometimes."),
+                evidence=("NexusTek, a national MSP, took a nine hundred "
+                          "employee healthcare client off Google Workspace "
+                          "through Pax8, the whole thing ran in two weeks "
+                          "with zero downtime for patients, and their client "
+                          "saw a fifteen percent productivity increase after."),
+                source="Pax8 RIQ Master Framework Script 8",
+            ),
+        ],
+        caller_company="Pax8",
+        meddic=MeddicFacts(
+            decision_process=("A four-hundred-user group practice moving to "
+                              "Azure. Too risky for five of us."),
+            pain_echo="big-project risk, downtime measured in patient safety",
+        ),
+        pull="DP,I",
+    ),
 ]
 
 

@@ -1,5 +1,5 @@
 """Pax8 RIQ drill pack: qualify.py pull banks/addendum, schema extensions,
-and P1-P5 briefs."""
+and P1-P8 briefs."""
 from __future__ import annotations
 
 import argparse
@@ -273,6 +273,152 @@ class P5EmailBrushOffTests(unittest.TestCase):
         self.assertEqual(self.p5.evidence, [])
 
 
+class P6ClockObjectionTests(unittest.TestCase):
+    def setUp(self):
+        self.p6 = B.get_brief("P6")
+
+    def test_identity_and_pack_fields(self):
+        self.assertEqual(self.p6.pack, "pax8")
+        self.assertEqual(self.p6.caller_company, "Pax8")
+        self.assertEqual(self.p6.persona, "Ray")
+        self.assertEqual(self.p6.pickup, "No time this week, we're slammed.")
+        self.assertEqual(self.p6.pull, "DP")
+        # No hook — non-empty documentation per required-fields test.
+        self.assertEqual(
+            self.p6.challenge_hint,
+            "None yet, the win is the callback",
+        )
+        self.assertIn("whole days lost to vendor admin in busy seasons",
+                      self.p6.pains)
+        self.assertIn("mid-project, can't step away", self.p6.pains)
+        for pat in self.p6.riq_terms["R"] + self.p6.riq_terms["I"]:
+            re.compile(pat)
+
+    def test_meddic_facts_populated(self):
+        self.assertIsInstance(self.p6.meddic, B.MeddicFacts)
+        self.assertEqual(
+            self.p6.meddic.decision_process,
+            "Four thirty, but make it quick.",
+        )
+
+    def test_scenario_verbatim_and_empty_evidence(self):
+        self.assertEqual(len(self.p6.scenarios), 1)
+        s = self.p6.scenarios[0]
+        self.assertEqual(s.id, "P6-S6")
+        self.assertEqual(s.position, "after_opener")
+        self.assertEqual(
+            s.setup,
+            "The first thing he says after your opener.",
+        )
+        self.assertEqual(s.objection, "No time this week, we're slammed.")
+        # The callback is the win — evidence stays EMPTY.
+        self.assertEqual(s.evidence, "")
+        self.assertEqual(s.source, "Pax8 RIQ Master Framework Script 6")
+
+    def test_brief_evidence_empty_callback_is_the_win(self):
+        self.assertEqual(self.p6.evidence, [])
+
+
+class P7AiWaveTests(unittest.TestCase):
+    def setUp(self):
+        self.p7 = B.get_brief("P7")
+
+    def test_identity_and_pack_fields(self):
+        self.assertEqual(self.p7.pack, "pax8")
+        self.assertEqual(self.p7.caller_company, "Pax8")
+        self.assertEqual(self.p7.persona, "Sofia")
+        self.assertIn("ops lead", self.p7.title.lower())
+        self.assertEqual(self.p7.pickup, "Go.")
+        self.assertEqual(self.p7.pull, "C,M,I")
+        self.assertIn(
+            "who is helping your clients turn ai into results, you, or the "
+            "internet?",
+            self.p7.challenge_hint.lower(),
+        )
+        for pat in self.p7.riq_terms["R"] + self.p7.riq_terms["I"]:
+            re.compile(pat)
+
+    def test_meddic_facts_populated(self):
+        self.assertIsInstance(self.p7.meddic, B.MeddicFacts)
+        self.assertIn("Four or five", self.p7.meddic.metrics)
+        self.assertEqual(self.p7.meddic.champion, "the clients asking")
+        self.assertEqual(
+            self.p7.meddic.pain_echo,
+            "Nobody yet — still figuring out Copilot ourselves",
+        )
+
+    def test_scenario_verbatim(self):
+        self.assertEqual(len(self.p7.scenarios), 1)
+        s = self.p7.scenarios[0]
+        self.assertEqual(s.id, "P7-S7")
+        self.assertEqual(s.position, "after_opener")
+        self.assertEqual(s.setup, "Right after the opener.")
+        self.assertEqual(
+            s.objection,
+            "Nobody yet, honestly. We're still figuring out Copilot ourselves.",
+        )
+        self.assertEqual(s.evidence, Q.PAX8_PROOFS["P7"])
+        self.assertIn("LeafTech", s.evidence)
+        self.assertIn("seventy five percent", s.evidence)
+        self.assertIn("ninety days", s.evidence)
+        self.assertEqual(s.source, "Pax8 RIQ Master Framework Script 7")
+
+    def test_brief_evidence_is_leaftech_close_proof(self):
+        self.assertEqual(len(self.p7.evidence), 1)
+        self.assertEqual(self.p7.evidence[0], Q.PAX8_PROOFS["P7"])
+
+
+class P8RegulatedVerticalTests(unittest.TestCase):
+    def setUp(self):
+        self.p8 = B.get_brief("P8")
+
+    def test_identity_and_pack_fields(self):
+        self.assertEqual(self.p8.pack, "pax8")
+        self.assertEqual(self.p8.caller_company, "Pax8")
+        self.assertEqual(self.p8.persona, "Grace")
+        self.assertIn("clinics", self.p8.title.lower())
+        self.assertEqual(self.p8.pickup, "Go ahead.")
+        self.assertEqual(self.p8.pull, "DP,I")
+        self.assertEqual(
+            self.p8.challenge_hint,
+            "When a client needs to move off an old platform, how does your "
+            "team handle the risk question?",
+        )
+        for pat in self.p8.riq_terms["R"] + self.p8.riq_terms["I"]:
+            re.compile(pat)
+
+    def test_meddic_facts_populated(self):
+        self.assertIsInstance(self.p8.meddic, B.MeddicFacts)
+        self.assertEqual(
+            self.p8.meddic.decision_process,
+            "A four-hundred-user group practice moving to Azure. Too risky "
+            "for five of us.",
+        )
+        self.assertIn("big-project risk", self.p8.meddic.pain_echo)
+
+    def test_scenario_verbatim(self):
+        self.assertEqual(len(self.p8.scenarios), 1)
+        s = self.p8.scenarios[0]
+        self.assertEqual(s.id, "P8-S8")
+        self.assertEqual(s.position, "after_opener")
+        self.assertEqual(s.setup, "Right after the opener.")
+        self.assertEqual(
+            s.objection,
+            "Carefully. Honestly, we turn down big migrations sometimes.",
+        )
+        self.assertEqual(s.evidence, Q.PAX8_PROOFS["P8"])
+        self.assertIn("NexusTek", s.evidence)
+        self.assertIn("nine hundred employee healthcare", s.evidence)
+        self.assertIn("two weeks", s.evidence)
+        self.assertIn("zero downtime", s.evidence)
+        self.assertIn("fifteen percent", s.evidence)
+        self.assertEqual(s.source, "Pax8 RIQ Master Framework Script 8")
+
+    def test_brief_evidence_is_nexustek_close_proof(self):
+        self.assertEqual(len(self.p8.evidence), 1)
+        self.assertEqual(self.p8.evidence[0], Q.PAX8_PROOFS["P8"])
+
+
 class QualifyConstantsAndBanksTests(unittest.TestCase):
     def test_pax8_facts_complete(self):
         required = (
@@ -458,6 +604,54 @@ class NumberNormalizationAndPullCapturedTests(unittest.TestCase):
         self.assertEqual(letters, ["DC"])
         self.assertIn("The billing, honestly", note)
 
+    def test_pull_captured_script6_clock_objection(self):
+        p6 = B.get_brief("P6")
+        turns = [
+            _turn(1, "No time this week, we're slammed.",
+                  "You're right, I caught you mid-thing. What time works to "
+                  "call you back for five minutes?"),
+        ]
+        letters, note = Q.pull_captured(
+            p6, turns, "Four thirty, but make it quick.",
+        )
+        self.assertEqual(letters, ["DP"])
+        self.assertIn("Four thirty, but make it quick.", note)
+
+    def test_pull_captured_script7_ai_wave(self):
+        p7 = B.get_brief("P7")
+        turns = [
+            _turn(1, "Go.",
+                  "Who is helping your clients turn AI into results, you, "
+                  "or the internet?"),
+            _turn(2, "Nobody yet, honestly. We're still figuring out Copilot ourselves.",
+                  "Still figuring out Copilot. How many of your clients have "
+                  "asked about it so far?"),
+        ]
+        letters, note = Q.pull_captured(p7, turns, "Four or five.")
+        self.assertIn("C", letters)
+        self.assertIn("M", letters)
+        self.assertIn("Copilot", note)
+        self.assertIn("Four or five", note)
+
+    def test_pull_captured_script8_regulated_vertical(self):
+        p8 = B.get_brief("P8")
+        turns = [
+            _turn(1, "Go ahead.",
+                  "When a client needs to move off an old platform, how does "
+                  "your team handle the risk question?"),
+            _turn(2, "Carefully. Honestly, we turn down big migrations sometimes.",
+                  "You turn them down. Have you passed on a big migration "
+                  "recently?"),
+        ]
+        letters, note = Q.pull_captured(
+            p8,
+            turns,
+            "A four-hundred-user group practice moving to Azure. Too risky for five of us.",
+        )
+        self.assertEqual(letters, ["DP", "I"])
+        self.assertIn("four-hundred-user", note)
+        self.assertIn("turn down", note)
+
 
 class Pax8AddendumAndPrimerTests(unittest.TestCase):
     def test_pax8_addendum_content_for_p1(self):
@@ -483,7 +677,7 @@ class Pax8AddendumAndPrimerTests(unittest.TestCase):
         self.assertEqual(Q.pax8_addendum(B.get_brief("A1")), "")
 
     def test_whisper_primer_for_pax8_briefs(self):
-        for bid in ("P1", "P2", "P3", "P4", "P5"):
+        for bid in ("P1", "P2", "P3", "P4", "P5", "P6", "P7", "P8"):
             with self.subTest(brief=bid):
                 primer = B.whisper_primer_for(B.get_brief(bid))
                 for term in ("MSP", "CSP", "Pax8", "Ingram", "PSA", "seats",
