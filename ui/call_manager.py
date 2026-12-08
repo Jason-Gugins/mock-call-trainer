@@ -100,6 +100,9 @@ class CallManager:
             mode = config.get("mode", "voice")
             if mode not in ("voice", "text"):
                 raise ValueError("mode must be voice or text")
+            # Normalize so the worker's config["mode"] indexing sees the same
+            # default the validation used (a mode-less config must not wedge).
+            config = {**config, "mode": mode}
             brief = riq_briefs.get_brief(config["brief"])   # KeyError -> 400
             run = CallRun(id=uuid.uuid4().hex[:12], mode=mode, brief=brief.id,
                           difficulty=config["difficulty"],
@@ -114,15 +117,18 @@ class CallManager:
         return run
 
     def _worker(self, run: CallRun, config: dict, transport) -> None:
-        args = types.SimpleNamespace(
-            difficulty=config["difficulty"], brief=config["brief"],
-            text=(config["mode"] == "text"), seed=None,
-            max_turns=config.get("max_turns", 16), llm_model=None,
-            profile=config["profile"], model="base.en", fast=False,
-            device=None, silence=config.get("silence", 10.0),
-            buyer_provider=config.get("buyer_provider", "openrouter"),
-            no_ready_gate=False, voice="")
         try:
+            # Build args INSIDE the try-net: a construction exception (e.g. a
+            # missing config key) must surface as an error event + ended, not
+            # silently kill the thread and wedge the manager in BusyError.
+            args = types.SimpleNamespace(
+                difficulty=config["difficulty"], brief=config["brief"],
+                text=(config["mode"] == "text"), seed=None,
+                max_turns=config.get("max_turns", 16), llm_model=None,
+                profile=config["profile"], model="base.en", fast=False,
+                device=None, silence=config.get("silence", 10.0),
+                buyer_provider=config.get("buyer_provider", "openrouter"),
+                no_ready_gate=False, voice="")
             llm_call.run_llm_call(
                 args, transport=transport, observer=_Observer(run),
                 dial_fn=self._dial_fn(run), input_fn=self._input_fn(run),
@@ -187,15 +193,23 @@ class CallManager:
 
     def stop(self, run_id: str) -> None:
         run = self.get(run_id)
-        run.stop_requested = True
+        with run.lock:
+            # First stop wins; every later stop (double-click End Call,
+            # shutdown-after-stop) is a no-op. Without this guard a second
+            # stop re-injects KeyboardInterrupt INTO the crash-net _persist.
+            if run.stop_requested:
+                return
+            run.stop_requested = True
         run.dial_event.set()
         run.talk_event.set()
         if run.mode == "text":
             run.say_queue.put(None)         # EOFError net -> PARTIAL, no crash
         elif run.state == "recording":
-            # Ctrl+C semantics, but ONLY while recording: that is the long
-            # block, and _persist never runs in that state, so the async
-            # exception cannot land inside persistence (no double CSV row).
+            # Ctrl+C semantics while recording: that is the long block.
+            # State stays 'recording' through crash-net persistence (no state
+            # emit until on_done), so the state check alone cannot keep the
+            # interrupt out of _persist -- the stop_requested guard above is
+            # what does: only the first stop injects, later stops are no-ops.
             # Other states stop at the next gate/dial check (seconds away).
             _interrupt(run.thread)
 
@@ -230,5 +244,11 @@ def _interrupt(thread: Optional[threading.Thread]) -> None:
     loop reaches one almost immediately."""
     if thread is None or not thread.is_alive():
         return
-    ctypes.pythonapi.PyThreadState_SetAsyncExc(
+    n = ctypes.pythonapi.PyThreadState_SetAsyncExc(
         ctypes.c_ulong(thread.ident), ctypes.py_object(KeyboardInterrupt))
+    if n > 1:
+        # Catastrophic: more than one thread state was modified. Clear the
+        # pending exception per CPython guidance (re-call with exc=NULL).
+        ctypes.pythonapi.PyThreadState_SetAsyncExc(
+            ctypes.c_ulong(thread.ident), None)
+    # n == 0 is benign: the target thread already exited.
