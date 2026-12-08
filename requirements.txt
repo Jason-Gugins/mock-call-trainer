@@ -3,3 +3,4 @@ sounddevice~=0.5
 soundfile~=0.14
 faster-whisper~=1.2
 ctranslate2~=4.8
+flask~=3.1
