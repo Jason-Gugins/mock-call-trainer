@@ -1,0 +1,10 @@
+P1:When vendors start selling straight to your clients, what keeps your monthly recurring revenue safe? Can I ask how many clients you're managing today?
+P2:When you add a client with five new seats, how many portals does your team actually touch to get them fully running? Which distributor are you using today?
+P3:What would a marketplace have to save you a month to be worth the switch?
+P4:Who is helping your clients turn AI into results, you, or the internet? Can I ask how many clients you're managing right now?
+P5:How many hours a month does your team spend just reconciling vendor invoices? So it isn't a brochure, what's the one thing worth covering, the billing side or the AI piece?
+P6:You're right, I caught you mid-thing. What time works to call you back for five minutes?
+P7:Who is helping your clients turn AI into results, you, or the internet? How many of your clients have asked about Copilot so far?
+P8:When a client needs to move off an old platform, how does your team handle the risk question? Have you passed on a big migration recently?
+P9:How are you tracking margins across your AWS clients today? How many hours does that cost you a month?
+P10:What the AI wave is doing to MSPs your size — when a client asks you what Copilot actually does for them, what do you say? How many clients are you managing through that direct setup?

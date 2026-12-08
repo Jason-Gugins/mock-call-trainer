@@ -552,5 +552,217 @@ class CopilotPitchMarkerNarrowingTests(unittest.TestCase):
         self.assertEqual(verdict, "MISS")
 
 
+class Pax8GoldenFixtureTests(unittest.TestCase):
+    """Golden acceptance over tests/data/pax8_scripts.txt: ten pulls through
+    the real qualify banks + per-close-type assertions (two-time offers ONLY
+    on the seven meeting-close briefs; email-with-next-step on P5/P10;
+    callback with NO hook line on P6)."""
+
+    GOLDEN = Path(__file__).resolve().parent / "data" / "pax8_scripts.txt"
+
+    MEETING_CLOSE_BRIEFS = ("P1", "P2", "P3", "P4", "P7", "P8", "P9")
+    EMAIL_CLOSE_BRIEFS = ("P5", "P10")
+    CALLBACK_CLOSE_BRIEFS = ("P6",)
+
+    # Primary MEDDIC letter expected from each brief's golden fixture line
+    # paired with that brief's real MeddicFacts buyer reply.
+    EXPECTED_PRIMARY_LETTER = {
+        "P1": "M",
+        "P2": "DC",
+        "P3": "M",
+        "P4": "M",
+        "P5": "DC",
+        "P6": "DP",
+        "P7": "M",
+        "P8": "DP",
+        "P9": "M",
+        "P10": "M",
+    }
+
+    BUYER_REPLY_FIELD = {
+        "P1": "metrics",
+        "P2": "decision_criteria",
+        "P3": "metrics",
+        "P4": "metrics",
+        "P5": "decision_criteria",
+        "P6": "decision_process",
+        "P7": "metrics",
+        "P8": "decision_process",
+        "P9": "metrics",
+        "P10": "metrics",
+    }
+
+    EMAIL_CLOSES = {
+        "P5": (
+            "I'll send you a one-page breakdown on billing right after this "
+            "call — how partners your size got seven to ten hours a month "
+            "back — and if it resonates we can put fifteen minutes on the "
+            "calendar."
+        ),
+        "P10": (
+            "I'll send you a one-page overview on cutting out the admin — "
+            "how partners your size got seven to ten hours a month back — "
+            "and if it resonates we can pick it up next Tuesday."
+        ),
+    }
+
+    CALLBACK_CLOSE = (
+        "Great, I'll call you back at four thirty for five minutes."
+    )
+
+    def load_golden(self):
+        entries = []
+        for raw in self.GOLDEN.read_text(encoding="utf-8").splitlines():
+            line = raw.strip()
+            if not line or line.startswith("#"):
+                continue
+            tag, sep, text = line.partition(":")
+            self.assertTrue(sep, f"fixture line missing script prefix: {raw!r}")
+            entries.append((tag.strip(), text.strip()))
+        return entries
+
+    def test_fixture_has_all_ten_briefs_verbatim_hooks_and_no_pitch(self):
+        entries = self.load_golden()
+        self.assertEqual(
+            [tag for tag, _ in entries],
+            [f"P{i}" for i in range(1, 11)],
+        )
+        for tag, text in entries:
+            with self.subTest(brief=tag):
+                brief = B.get_brief(tag)
+                self.assertFalse(
+                    G.mentions_capability(text),
+                    f"{tag} fixture line triggered capability pitch: {text!r}",
+                )
+                if tag == "P6":
+                    # P6 has NO hook — callback play answering Ray's objection.
+                    self.assertEqual(
+                        brief.challenge_hint,
+                        "None yet, the win is the callback",
+                    )
+                    self.assertIsNone(
+                        re.search(RG.RIQ_CHALLENGE_RE, text.lower()),
+                        f"P6 should have no hook line: {text!r}",
+                    )
+                    self.assertTrue(G.is_acknowledged(text))
+                    self.assertTrue(G.has_question(text))
+                elif tag == "P10":
+                    # P10 starts with the short AI lead-in, then full hook.
+                    self.assertIn(
+                        "what the ai wave is doing to msps your size",
+                        text.lower(),
+                    )
+                else:
+                    self.assertTrue(
+                        text.startswith(brief.challenge_hint),
+                        f"{tag} fixture line should open with verbatim hook "
+                        f"{brief.challenge_hint!r}, got {text!r}",
+                    )
+
+    def test_all_ten_briefs_capture_at_least_one_pull_letter(self):
+        for tag, text in self.load_golden():
+            with self.subTest(brief=tag):
+                brief = B.get_brief(tag)
+                pm_line = brief.scenarios[0].objection
+                buyer_reply = getattr(
+                    brief.meddic, self.BUYER_REPLY_FIELD[tag],
+                )
+                self.assertTrue(buyer_reply, f"{tag} missing buyer reply fact")
+
+                turns = [
+                    G.Turn(
+                        index=1, stage_id="llm", expects="",
+                        pm_line=pm_line, text=text,
+                        onset_latency=0.9, duration=6.0, internal_gaps=[],
+                        is_objection=False, objection_label="", froze=False,
+                    ),
+                ]
+                letters, note = Q.pull_captured(brief, turns, buyer_reply)
+                self.assertGreaterEqual(
+                    len(letters), 1,
+                    f"{tag} captured 0 pull letters on {text!r} / {buyer_reply!r}",
+                )
+                self.assertIn(
+                    self.EXPECTED_PRIMARY_LETTER[tag],
+                    letters,
+                    f"{tag} expected {self.EXPECTED_PRIMARY_LETTER[tag]} in {letters}",
+                )
+                self.assertTrue(note.startswith("Qualification pulled:"))
+                self.assertIn(buyer_reply, note)
+
+    def test_seven_meeting_close_briefs_yield_exact_two_time_offers(self):
+        for bid in self.MEETING_CLOSE_BRIEFS:
+            with self.subTest(brief=bid):
+                brief = B.get_brief(bid)
+                close_line = f"{Q.PAX8_PROOFS[bid]} {Q.PAX8_FACTS['close']}"
+                offers = RG.riq_time_offers(close_line)
+                self.assertEqual(offers, ["tuesday", "wednesday"])
+                level, _detail = RG._cta_level(offers, close_line)
+                self.assertEqual(level, RG.STRONG)
+                self.assertEqual(brief.evidence, [Q.PAX8_PROOFS[bid]])
+
+    def test_email_and_callback_closes_yield_no_false_two_time_offers(self):
+        all_ten = (
+            set(self.MEETING_CLOSE_BRIEFS)
+            | set(self.EMAIL_CLOSE_BRIEFS)
+            | set(self.CALLBACK_CLOSE_BRIEFS)
+        )
+        self.assertEqual(all_ten, {f"P{i}" for i in range(1, 11)})
+
+        for bid in self.EMAIL_CLOSE_BRIEFS:
+            with self.subTest(brief=bid, close_type="email"):
+                brief = B.get_brief(bid)
+                close_line = self.EMAIL_CLOSES[bid]
+                offers = RG.riq_time_offers(close_line)
+                self.assertEqual(offers, [])
+                self.assertIsNotNone(
+                    re.search(RG.LOW_FRICTION_RE, close_line.lower()),
+                )
+                level, _detail = RG._cta_level(offers, close_line)
+                self.assertEqual(level, RG.PASS)
+                self.assertEqual(brief.evidence, [])
+                for scen in brief.scenarios:
+                    self.assertEqual(scen.evidence, "")
+
+        for bid in self.CALLBACK_CLOSE_BRIEFS:
+            with self.subTest(brief=bid, close_type="callback"):
+                brief = B.get_brief(bid)
+                offers = RG.riq_time_offers(self.CALLBACK_CLOSE)
+                self.assertEqual(offers, [])
+                self.assertIsNotNone(
+                    re.search(RG.CALLBACK_RE, self.CALLBACK_CLOSE.lower()),
+                )
+                level, _detail = RG._cta_level(offers, self.CALLBACK_CLOSE)
+                self.assertEqual(level, RG.PASS)
+                self.assertEqual(brief.evidence, [])
+                self.assertEqual(brief.scenarios[0].evidence, "")
+
+    def test_negative_controls_capture_zero_pull_letters(self):
+        p1 = B.get_brief("P1")
+        controls = [
+            ("color_question", "What's your favorite color?", "Blue."),
+            ("pax8_cta", Q.PAX8_FACTS["close"], "Tuesday works."),
+            (
+                "permissive_opener",
+                "Hi Dan, I know you weren't expecting my call. Do you mind "
+                "if I take thirty seconds to tell you why I'm calling?",
+                "Thirty seconds, go.",
+            ),
+            ("plain_ack", "Fair enough, that makes sense.", "Yeah, we're fine."),
+        ]
+        for label, cand_line, buyer_reply in controls:
+            with self.subTest(control=label):
+                turns = [
+                    G.Turn(
+                        index=1, stage_id="llm", expects="",
+                        pm_line="Thirty seconds, go.", text=cand_line,
+                        onset_latency=0.8, duration=4.0, internal_gaps=[],
+                        is_objection=False, objection_label="", froze=False,
+                    ),
+                ]
+                letters, note = Q.pull_captured(p1, turns, buyer_reply)
+                self.assertEqual(letters, [], f"{label} leaked {letters}: {note}")
+
+
 if __name__ == "__main__":
     unittest.main()

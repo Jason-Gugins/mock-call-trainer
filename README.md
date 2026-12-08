@@ -201,7 +201,7 @@ features or stack questions, objects along the grid, and hangs up when the arc c
 ```powershell
 .\.venv\Scripts\python.exe mock_call.py --llm                       # seeded random brief
 .\.venv\Scripts\python.exe mock_call.py --llm --brief A1            # Susie, theatre marketing
-.\.venv\Scripts\python.exe mock_call.py --list-briefs               # all 18 (12 AudienceView + 6 WellnessLiving)
+.\.venv\Scripts\python.exe mock_call.py --list-briefs               # all 28 (12 AudienceView + 6 WellnessLiving + 10 Pax8)
 .\.venv\Scripts\python.exe mock_call.py --llm --text                # type instead of speak
 .\.venv\Scripts\python.exe mock_call.py --llm-check                 # verify key + models
 ```
@@ -373,6 +373,91 @@ we don't have that problem." on `W5`.
 
 ---
 
+## Pax8 MSP pack
+
+Twenty-eight briefs total now: the 12 AudienceView personas, the 6
+WellnessLiving owner briefs, plus ten MSP persona briefs (`P1`–`P10`) built
+from the **Pax8 RIQ Master Framework**. Every P-brief runs full-RIQ (works in
+`--llm`, `--objection --llm`, and `--grid`), automatically biases Whisper with
+MSP/CSP vocabulary, sets the caller company to **Pax8**, and layers a
+**MEDDIC qualification pull** on top of the five RIQ criteria: ask one MEDDIC
+qualification question, one letter per question, never two (two letters
+captured on a two-minute call is a good call). BANT and MEDDIC are the same
+job — *"Say MEDDIC in the room."* Captured pulls print at call end in the
+buyer's own words and land under the additive `qualification` key in
+`transcript.json`; the RIQ scorecard and CSV schemas stay untouched.
+
+| Brief | Persona & variant | Hook | Pull | Close / proof |
+| --- | --- | --- | --- | --- |
+| `P1` — Direct CSP | Dan, 8-person MSP, proud Tier 1 CSP | Margin squeeze: *"what keeps your monthly recurring revenue safe?"* | `M, DC` | Meeting — TrueIT (direct CSP, moved off manual licensing, double-digit margins) |
+| `P2` — Incumbent | Marcus, 12-person MSP on Ingram | Billing drag: *"five new seats, how many portals does your team actually touch?"* | `DC` | Meeting — F1 Information Technologies (triple cloud growth, 41% sales, 22% EBITDA) |
+| `P3` — Margin Skeptic | Priya, 6-person lean MSP | Margin: *"what would a marketplace have to save you a month to be worth the switch?"* | `M, I` | Meeting — Braden Business Systems (automated billing, 40% YoY, doubled in three years) |
+| `P4` — Small Shop | Tom, 3-person MSP, 22 clients | AI wave: *"who is helping your clients turn AI into results, you, or the internet?"* | `M, E` | Meeting — Academy (9,000+ partner orgs) and F1 IT (41% sales increase) |
+| `P5` — Email Brush-Off | Elena, ops lead, gatekeeper | Admin drag: *"how many hours a month does your team spend just reconciling vendor invoices?"* | `DC` | Scoped email — one page, no pitch inside the agreement |
+| `P6` — Clock Objection | Ray, 9-person MSP, mid-project | **No hook** — the callback play | `DP` | Callback at 4:30 IS the win (no meeting close) |
+| `P7` — AI Wave | Sofia, ops lead, 15-person Microsoft-heavy MSP | AI gap: *"who is helping your clients turn AI into results, you, or the internet?"* | `C, M, I` | Meeting — LeafTech (own first Copilot customer, 75% faster follow-up, ROI in 90 days) |
+| `P8` — Regulated Vertical | Grace, 5-person MSP supporting clinics | Project risk: *"how does your team handle the risk question?"* | `DP, I` | Meeting — NexusTek (900-employee healthcare migration, two weeks, zero downtime, 15% productivity) |
+| `P9` — Vertical Specialist | Victor, 7-person MSP, law firms, AWS + Microsoft | Margin tracking: *"how are you tracking margins across your AWS clients today?"* | `M, I` | Meeting — Innovative Computing Systems (law firms on AWS/Pax8, automated billing, 15% annual growth) |
+| `P10` — The Gauntlet | Ben, 15-person MSP, 40 clients, five objections chained | Short AI lead-in (*"what the AI wave is doing to MSPs your size"*), full hook after objection 1 clears | `M, DC, DP` | Scoped email — no proof spoken, the email carries it |
+
+### Drill order (the pack's §14)
+
+1. **Script 1 once for shape** — one full `--llm --brief P1` call, the whole
+   arc on the page once.
+2. **Scripts 2–9, one per sitting, both parts out loud** — play the MSP owner
+   too. Keep a **one-second reflex gap**: let the objection land, then answer.
+3. **Score the three flags AND the qualification pull** — acknowledged,
+   question, reflex, plus the MEDDIC pull: **every script must end with at
+   least one letter captured**. (`tests/data/pax8_scripts.txt` pins all ten
+   pulls through the real `qualify.py` banks.)
+4. **Script 10 last, twice** — run the five-objection gauntlet twice back to
+   back (`--reps 5` twice, or `--reps 10`).
+5. **Then one run with no notes at all.**
+
+### Two hard limits
+
+- **The reflex outranks the pull.** When an objection lands, acknowledge first
+  and ask one question before chasing a MEDDIC letter.
+- **No capability on the first objection answer — proof lives in the close
+  only.** Case studies (TrueIT, F1 IT, Braden, LeafTech, NexusTek, ICS,
+  Solulan) wait until the close, after they have answered, one per call,
+  matched to the persona.
+
+### Close, Channel Development routing, bridge, and AI-challenge
+
+- **Close & Channel Development routing:** Pax8 calls book with the **Channel
+  Development team** (not an AE): *"I'd rather show you than pitch you. Fifteen
+  minutes with our Channel Development team, Tuesday morning or Wednesday
+  afternoon?"* That two-time meeting close applies to the seven meeting-close
+  briefs (`P1`, `P2`, `P3`, `P4`, `P7`, `P8`, `P9`). By pack design, `P5` and
+  `P10` close on a scoped one-page email with a next step ("no pitch inside the
+  agreement" / "the email carries it"), and `P6` has **no hook** and closes on
+  the callback (`riq_challenge`/`riq_listen` show FAIL on `P6` while
+  `riq_cta=PASS` via the callback — the callback itself is the win).
+- **Honest bridge:** *"I don't want to guess, that sounds like exactly what the
+  ramp period teaches."*
+- **AI-stat challenge:** if pushed on the six-in-ten small-business AI number,
+  **drop the digits and keep the shape** — small businesses now treat AI as
+  table stakes and almost none can prove a return yet; the gap is the point,
+  the poll is only the door.
+
+### The minute after the call
+
+- **Log the hook answer in the notes** — his words, not a paraphrase (the
+  console line and `transcript.json` echo his exact reply so the Channel
+  Development handoff keeps his language).
+- **Invite out the same hour.**
+- **Follow-up opens with his number** — never a check-in.
+
+```powershell
+.\llm.bat --llm --brief P1                                         # full call: Script 1 shape (Dan, Tier 1 CSP)
+.\llm.bat --objection --llm --brief P10 --reps 5                   # the gauntlet: five chained objections (Ben)
+.\.venv\Scripts\python.exe mock_call.py --grid --brief P3          # 120s prep drill against the margin skeptic
+.\.venv\Scripts\python.exe mock_call.py --list-briefs              # all 28 briefs (A1-F2, W1-W6, P1-P10)
+```
+
+---
+
 ## What it grades
 
 **Procore's five published criteria** (their exact scoring sheet):
@@ -454,8 +539,8 @@ the per-session view by session id).
 | `--voice` | Buyer TTS voice (SAPI name, or any part of one). Default: the profile's own voice. |
 | `--list-voices` | List installed Windows TTS voices and exit. |
 | `--llm` | LLM buyer mode: an OpenRouter-model prospect + RIQ briefs (needs `OPENROUTER_API_KEY`). |
-| `--brief` | LLM mode: persona brief id (A1..F2 or W1..W6); default is a seeded pick. `--list-briefs` shows all. |
-| `--list-briefs` | LLM mode: list all 18 persona briefs (12 AudienceView + 6 WellnessLiving) and exit. |
+| `--brief` | LLM mode: persona brief id (A1..F2, W1..W6, or P1..P10); default is a seeded pick. `--list-briefs` shows all. |
+| `--list-briefs` | LLM mode: list all 28 persona briefs (12 AudienceView + 6 WellnessLiving + 10 Pax8) and exit. |
 | `--max-turns` | LLM mode: maximum buyer replies per call (default 16). |
 | `--llm-model` | LLM mode: OpenRouter chat model override (default `$OPENROUTER_MODEL`). |
 | `--llm-check` | LLM mode: verify the API key and that the configured chat/TTS models exist, then exit. |
@@ -520,7 +605,8 @@ Get-Content .\tests\weak_call.txt | .\.venv\Scripts\python.exe mock_call.py --te
 | `regrade.py` | Re-score saved sessions with the current grader (profile-aware) |
 | `trend.py` | Cross-session progress view of history.csv (optional `--profile`) |
 | `listenback.py` | Renders the single-file `session.html` listen-back player |
-| `riq_briefs.py` | The 12 RIQ persona briefs (6 personas x V1/V2) from the interview playbooks |
+| `riq_briefs.py` | The 28 RIQ persona briefs (12 AudienceView + 6 WellnessLiving + 10 Pax8), `MeddicFacts`, and `ObjectionScenario` |
+| `qualify.py` | MEDDIC pull-question banks, two-sided pull capture (`pull_captured`), Pax8 ground-truth constants, and the Pax8 buyer-brain addendum |
 | `riq_prompts.py` | The RIQ master prompt template for the LLM buyer (pure builders) |
 | `riq_grade.py` | Deterministic RIQ scoring + `llm_history.csv` |
 | `riq_grid.py` | The `--grid` 120-second RIQ prep-grid drill: redacted brief card -> one-turn opener/hook/challenge -> six-element structure grade |
