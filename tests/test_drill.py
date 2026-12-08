@@ -239,6 +239,10 @@ class CliDrill(unittest.TestCase):
             # bank is keyed by the active profile (generic_saas is the default)
             self.assertTrue((Path(tmp) / "paraphrase_bank_generic_saas.json").exists())
 
+    @unittest.skipUnless(
+        (Path(__file__).resolve().parent.parent / "sessions").is_dir(),
+        "no sessions/ in a fresh checkout; this guard protects live data on a real machine",
+    )
     def test_real_sessions_dir_untouched_by_tests(self):
         """Guard against this whole class regressing and eating live data again."""
         root = Path(__file__).resolve().parent.parent
