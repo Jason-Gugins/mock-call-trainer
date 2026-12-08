@@ -15,10 +15,7 @@
 </div>
 <div class="card">
   <table class="sessions">
-    <thead><tr>
-      <th>Session</th><th>Kind</th><th>Brief</th><th>Difficulty</th>
-      <th>Criteria</th><th>Turns</th><th>Flags</th>
-    </tr></thead>
+    <thead><tr><th colspan="7" style="padding:0"><div class="sessions-grid"><span>Session</span><span>Kind</span><span>Brief</span><span>Difficulty</span><span>Criteria</span><span>Turns</span><span>Flags</span></div></th></tr></thead>
     <tbody id="rows"></tbody>
   </table>
   <p class="sub" id="empty" hidden>No sessions yet. Run a call from Setup or the CLI.</p>
@@ -26,14 +23,17 @@
 {% endblock %}
 {% block script %}
 <script>
+let loadSeq = 0;
 async function load() {
+  const seq = ++loadSeq;
   try {
     const kind = el("kind").value;
     const data = await api("/api/sessions?limit=200" + (kind ? "&kind=" + kind : ""));
+    if (seq !== loadSeq) return;
     el("empty").hidden = data.sessions.length > 0;
     el("rows").innerHTML = data.sessions.map(s => `
       <tr><td colspan="7" style="padding:0">
-        <a href="/review/${esc(s.kind)}/${esc(s.session)}" style="display:grid;grid-template-columns:170px 70px 70px 90px 70px 60px 1fr;gap:8px;padding:10px">
+        <a href="/review/${esc(s.kind)}/${esc(s.session)}" class="sessions-grid">
           <span class="mono">${esc(sidDate(s.session))}</span>
           <span><span class="chip">${esc(s.kind)}</span></span>
           <span>${esc(s.brief)}</span>

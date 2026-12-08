@@ -22,7 +22,7 @@
   <button class="btn btn-danger" id="end">End call</button>
 </div>
 <form class="row" id="say-form" hidden>
-  <input type="text" id="say-input" placeholder="Type your line, press Enter" autocomplete="off" style="flex:1">
+  <input type="text" id="say-input" placeholder="Type your line, press Enter" aria-label="Type your line" autocomplete="off" style="flex:1">
   <button class="btn" type="submit">Send</button>
 </form>
 {% endblock %}
@@ -30,6 +30,7 @@
 <script>
 const RUN = document.body.dataset.run;
 let cursor = 0, createdTs = null, timerIv = null, pollIv = null, finished = false;
+let pollFails = 0;
 
 const STATE_LABEL = {
   loading_model: "Loading Whisper…", calibrating: "Calibrating mic — stay quiet",
@@ -75,7 +76,8 @@ function finish(data) {
 async function poll() {
   let data;
   try { data = await api(`/api/call/${RUN}/events?after=${cursor}`); }
-  catch (e) { showErr("call-err", e.message); clearInterval(pollIv); return; }
+  catch (e) { pollFails++; showErr("call-err", "Connection hiccup — retrying (" + e.message + ")"); return; }
+  if (pollFails) { pollFails = 0; el("call-err").hidden = true; }
   document.body.dataset.mode = data.mode;
   if (createdTs === null) {
     createdTs = data.created_ts;
@@ -104,13 +106,17 @@ async function poll() {
 el("dial").addEventListener("click", () => post(`/api/call/${RUN}/dial`).catch(e => showErr("call-err", e.message)));
 el("talk").addEventListener("click", () => post(`/api/call/${RUN}/talk`).catch(e => showErr("call-err", e.message)));
 el("end").addEventListener("click", () => post(`/api/call/${RUN}/stop`).catch(e => showErr("call-err", e.message)));
+let sayBusy = false;
 el("say-form").addEventListener("submit", async (ev) => {
   ev.preventDefault();
-  const text = el("say-input").value.trim();
+  if (sayBusy) return;
+  const input = el("say-input");
+  const text = input.value.trim();
   if (!text) return;
-  el("say-input").value = "";
-  try { await post(`/api/call/${RUN}/say`, { text }); }
+  sayBusy = true;
+  try { await post(`/api/call/${RUN}/say`, { text }); input.value = ""; }
   catch (e) { showErr("call-err", e.message); }
+  finally { sayBusy = false; }
 });
 pollIv = setInterval(poll, 700);
 poll();

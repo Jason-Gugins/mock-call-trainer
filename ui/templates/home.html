@@ -29,7 +29,9 @@ const METRIC_NAMES = {
   "hook_%": "Hook (%)", "challenge_%": "Challenge (%)", "cta_%": "CTA (%)",
   "fallback_free_%": "Fallback-free (%)"
 };
+let homeSeq = 0;
 async function loadHome() {
+  const seq = ++homeSeq;
   try {
     const cfg = await api("/api/config");
     const sel = el("profile");
@@ -46,6 +48,7 @@ async function loadHome() {
     const [prog, sess] = await Promise.all([
       api("/api/progress?profile=" + encodeURIComponent(profile)),
       api("/api/sessions?limit=8")]);
+    if (seq !== homeSeq) return;
     el("home-sub").textContent =
       prog.llm_reps + " LLM reps logged · profile " + profile;
     el("metrics").innerHTML = prog.metrics.length ? prog.metrics.map(m => {

@@ -8,11 +8,11 @@
 
 <h2>Mode</h2>
 <div class="mode-grid">
-  <div class="card mode-card selected" id="mode-voice" data-mode="voice">
+  <div class="card mode-card selected" id="mode-voice" data-mode="voice" tabindex="0" role="button" aria-pressed="true">
     <h3>Live voice call</h3>
     <p>Speak into your mic. The buyer answers with a voice; Whisper transcribes you and the grader scores the rep. 3–5 minutes.</p>
   </div>
-  <div class="card mode-card" id="mode-text" data-mode="text">
+  <div class="card mode-card" id="mode-text" data-mode="text" tabindex="0" role="button" aria-pressed="false">
     <h3>Text call</h3>
     <p>Type your lines. Same buyer, same grading, no mic needed. Good for quiet rooms and API-only testing.</p>
   </div>
@@ -84,6 +84,13 @@ function renderKeyChip() {
   chip.textContent = has ? "API key present" : "no API key — buyer will fall back to the scripted persona";
   chip.className = "chip " + (has ? "chip-ok" : "chip-warn");
 }
+function selectMode(card) {
+  MODE = card.dataset.mode;
+  document.querySelectorAll(".mode-card[data-mode]").forEach(c => {
+    c.classList.toggle("selected", c === card);
+    c.setAttribute("aria-pressed", c === card ? "true" : "false");
+  });
+}
 async function init() {
   try {
     [CFG, BRIEFS] = await Promise.all([api("/api/config"), api("/api/briefs")])
@@ -108,10 +115,9 @@ async function init() {
     el("brief").addEventListener("change", renderBrief);
     el("provider").addEventListener("change", renderKeyChip);
     document.querySelectorAll(".mode-card[data-mode]").forEach(card => {
-      card.addEventListener("click", () => {
-        MODE = card.dataset.mode;
-        document.querySelectorAll(".mode-card[data-mode]").forEach(c =>
-          c.classList.toggle("selected", c === card));
+      card.addEventListener("click", () => selectMode(card));
+      card.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); selectMode(card); }
       });
     });
     renderBrief(); renderKeyChip();

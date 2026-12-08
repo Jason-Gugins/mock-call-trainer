@@ -128,6 +128,7 @@ select, input[type="text"], input[type="number"] {
 .mode-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
 .mode-card { cursor: pointer; }
 .mode-card.selected { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
+.mode-card:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .mode-card.disabled { opacity: 0.65; cursor: default; }
 .mode-card h3 { margin: 0 0 6px; font-size: 16px; }
 .mode-card p { margin: 0; font-size: 13px; color: var(--on-surface-variant); }
@@ -163,7 +164,8 @@ table.sessions th {
 }
 table.sessions td { padding: 10px; border-bottom: 1px solid var(--surface-container); }
 table.sessions tr:hover td { background: var(--surface-low); }
-table.sessions a { text-decoration: none; color: var(--on-bg); display: block; }
+table.sessions a { text-decoration: none; color: var(--on-bg); }
+.sessions-grid { display: grid; grid-template-columns: 170px 70px 70px 90px 70px 60px 1fr; gap: 8px; padding: 10px; }
 
 /* Scorecard */
 .score-head { display: flex; gap: 24px; align-items: center; flex-wrap: wrap; }
