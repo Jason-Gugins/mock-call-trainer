@@ -1,6 +1,7 @@
 """OpenRouter client: transport-injected (no network in tests), retries, auth."""
 from __future__ import annotations
 
+import json
 import os
 import sys
 import unittest
@@ -76,6 +77,85 @@ class ChatTests(unittest.TestCase):
             with mock.patch.dict(os.environ, {"OPENROUTER_API_KEY": "sk-test"}):
                 with self.assertRaises(OR.OpenRouterError):
                     OR.chat([{"role": "user", "content": "hi"}], transport=t)
+
+    def test_network_unreachable_is_retried(self):
+        # The REAL transport path: urlopen raises URLError. Before the fix this
+        # made exactly ONE attempt, because _default_transport wrapped it in
+        # OpenRouterError and _request refused to retry that class.
+        import urllib.error
+        import urllib.request
+        attempts = []
+        ok = {"choices": [{"message": {"content": "back online"}}]}
+
+        def fake_urlopen(req, timeout=None):
+            attempts.append(1)
+            if len(attempts) < 3:
+                raise urllib.error.URLError("unreachable")
+
+            class _Resp:
+                def __enter__(self): return self
+                def __exit__(self, *a): return False
+                def read(self): return json.dumps(ok).encode("utf-8")
+            return _Resp()
+
+        with mock.patch.dict(os.environ, {"OPENROUTER_API_KEY": "***"}):
+            with mock.patch.object(urllib.request, "urlopen", fake_urlopen):
+                with mock.patch.object(OR, "_sleep", lambda s: None):
+                    out = OR.chat([{"role": "user", "content": "hi"}])
+        self.assertEqual(out, "back online")
+        self.assertEqual(len(attempts), 3)
+
+    def test_http_503_is_retried(self):
+        import urllib.error
+        import urllib.request
+        attempts = []
+        ok = {"choices": [{"message": {"content": "ok"}}]}
+
+        def fake_urlopen(req, timeout=None):
+            attempts.append(1)
+            if len(attempts) < 2:
+                raise urllib.error.HTTPError(
+                    "http://x", 503, "Service Unavailable", {}, None)
+
+            class _Resp:
+                def __enter__(self): return self
+                def __exit__(self, *a): return False
+                def read(self): return json.dumps(ok).encode("utf-8")
+            return _Resp()
+
+        with mock.patch.dict(os.environ, {"OPENROUTER_API_KEY": "***"}):
+            with mock.patch.object(urllib.request, "urlopen", fake_urlopen):
+                with mock.patch.object(OR, "_sleep", lambda s: None):
+                    out = OR.chat([{"role": "user", "content": "hi"}])
+        self.assertEqual(out, "ok")
+        self.assertEqual(len(attempts), 2)
+
+    def test_http_401_is_not_retried(self):
+        # A bad key is permanent: retrying burns time and credits for nothing.
+        import urllib.error
+        import urllib.request
+        attempts = []
+
+        def fake_urlopen(req, timeout=None):
+            attempts.append(1)
+            raise urllib.error.HTTPError("http://x", 401, "Unauthorized", {}, None)
+
+        with mock.patch.dict(os.environ, {"OPENROUTER_API_KEY": "***"}):
+            with mock.patch.object(urllib.request, "urlopen", fake_urlopen):
+                with mock.patch.object(OR, "_sleep", lambda s: None):
+                    with self.assertRaises(OR.OpenRouterError):
+                        OR.chat([{"role": "user", "content": "hi"}])
+        self.assertEqual(len(attempts), 1)
+
+    def test_chat_uses_four_attempts(self):
+        t = _FakeTransport([TimeoutError("x")] * (OR.CHAT_RETRIES + 1))
+        with mock.patch.dict(os.environ, {"OPENROUTER_API_KEY": "***"}):
+            with mock.patch.object(OR, "_sleep", lambda s: None):
+                with self.assertRaises(OR.OpenRouterError) as ctx:
+                    OR.chat([{"role": "user", "content": "hi"}], transport=t)
+        self.assertEqual(len(t.calls), OR.CHAT_RETRIES + 1)
+        self.assertEqual(OR.CHAT_RETRIES, 3)
+        self.assertIn("4 attempts", str(ctx.exception))
 
 
 class TtsTests(unittest.TestCase):
