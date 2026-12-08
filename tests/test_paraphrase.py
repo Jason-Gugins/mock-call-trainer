@@ -10,6 +10,7 @@ holding, the drill is training the wrong thing again.
 from __future__ import annotations
 
 import sys
+import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -199,14 +200,17 @@ check("repeating your own fresh line is rejected", shots[2].verdict, RECITED)
 check("summary counts fresh", summary.fresh, 1)
 check("summary counts recited", summary.recited, 2)
 
-# Seeding from the real session folder should find his actual turns.
-real = Bank(path=Path("/nonexistent/bank2.json"))
-n = real.seed_from_sessions(Path(__file__).resolve().parent.parent / "sessions")
-check("seeding harvested something", n > 0, True)
-check("seeded the opener beat", len(real.entries("opener")) > 0, True)
-if n:
-    v = verdict("opener", MEMORISED_OPENER, real.entries("opener"))
-    check("his real opener is rejected by the seeded bank", v, RECITED)
+# Seeding from the real session folder should find his actual turns. A fresh checkout (CI) has no
+# sessions/, so these checks only run where real reps exist; everywhere else they are not applicable.
+_REAL_SESSIONS = Path(__file__).resolve().parent.parent / "sessions"
+if _REAL_SESSIONS.is_dir():
+    real = Bank(path=Path("/nonexistent/bank2.json"))
+    n = real.seed_from_sessions(_REAL_SESSIONS)
+    check("seeding harvested something", n > 0, True)
+    check("seeded the opener beat", len(real.entries("opener")) > 0, True)
+    if n:
+        v = verdict("opener", MEMORISED_OPENER, real.entries("opener"))
+        check("his real opener is rejected by the seeded bank", v, RECITED)
 
 # Reporting must not explode on any verdict.
 md = P.render_markdown(summary, shots, "test", "session.wav")
@@ -230,10 +234,19 @@ check("generic opener genuine rewording is FRESH",
 
 # --------------------------------------------------------------------------
 
-print()
-if failures:
-    print(f"FAILED {len(failures)} of {checks}")
-    for f in failures:
-        print(f"  - {f}")
-    sys.exit(1)
-print(f"All {checks} paraphrase checks passed.")
+
+class ParaphraseScriptChecks(unittest.TestCase):
+    """The checks above run at import time. This makes `unittest discover` enforce them."""
+
+    def test_all_paraphrase_checks_passed(self):
+        self.assertEqual(failures, [], "\n".join(failures))
+
+
+if __name__ == "__main__":
+    print()
+    if failures:
+        print(f"FAILED {len(failures)} of {checks}")
+        for f in failures:
+            print(f"  - {f}")
+        sys.exit(1)
+    print(f"All {checks} paraphrase checks passed.")
