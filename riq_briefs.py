@@ -9,7 +9,7 @@ Sources (user-provided PDFs):
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Dict, List
+from typing import Dict, List, Optional
 
 
 @dataclass
@@ -23,6 +23,17 @@ class ObjectionScenario:
     objection: str         # the underlined owner line, verbatim
     evidence: str = ""     # Arsenal spoken line (business + one number), or ""
     source: str = ""       # e.g. "Owner pack Script 4"
+
+
+@dataclass
+class MeddicFacts:
+    """Buyer's private MEDDIC qualification answers, revealed when pulled."""
+    metrics: str = ""
+    economic_buyer: str = ""
+    decision_criteria: str = ""
+    decision_process: str = ""
+    champion: str = ""
+    pain_echo: str = ""
 
 
 @dataclass
@@ -41,9 +52,12 @@ class RiqBrief:
     play: str                     # taxonomy / play from the persona table
     riq_terms: Dict[str, List[str]] = field(default_factory=dict)   # R/I regex banks
     source: str = ""              # playbook section, for maintenance
-    pack: str = ""                # "" = AV briefs; "wl" = WellnessLiving owner pack
+    pack: str = ""                # "" = AV briefs; "wl" = WellnessLiving; "pax8" = Pax8 MSP
     evidence: List[str] = field(default_factory=list)   # brief-level Arsenal lines
     scenarios: List[ObjectionScenario] = field(default_factory=list)
+    caller_company: str = "AudienceView"
+    meddic: Optional[MeddicFacts] = None
+    pull: str = ""
 
     @property
     def label(self) -> str:
@@ -888,6 +902,146 @@ BRIEFS: List[RiqBrief] = [
             ),
         ],
     ),
+    # --- Pax8 RIQ Master Framework (MSP persona pack, P1..P10) --------------
+    RiqBrief(
+        id="P1",
+        persona="Dan",
+        title="Owner of an eight-person MSP, direct Microsoft Tier 1 CSP",
+        company_desc=("an eight-person MSP operating as its own direct "
+                      "Microsoft Tier 1 CSP, doing 365 migrations for around "
+                      "thirty small business clients around the GTA, proud of "
+                      "the direct position"),
+        external_trigger=("Microsoft keeps pushing Copilot and AI bundles "
+                          "directly at small businesses now, and every seat a "
+                          "client buys direct is margin the MSP never sees"),
+        internal_signal=("their site says they are a Microsoft partner doing "
+                         "365 migrations for clients around the GTA"),
+        challenge_hint=("When vendors start selling straight to your clients, "
+                        "what keeps your monthly recurring revenue safe?"),
+        status_quo=("We're actually our own CSP, we buy direct from Microsoft. "
+                    "Thirty or so, small ones. Outside Microsoft — backup or "
+                    "endpoint security — honestly, we cobble it together with "
+                    "a couple of vendors. It's a lot of portals."),
+        pains=[
+            "cobbling backup and endpoint security together across a couple of vendors",
+            "managing a lot of portals for thirty small clients",
+            "Microsoft pushing Copilot and AI bundles straight at small business clients",
+        ],
+        objections=[
+            "We're actually our own CSP, we buy direct from Microsoft.",
+            "Honestly, we cobble it together with a couple of vendors. It's a lot of portals.",
+            "We're fine where we are, thanks.",
+            "Just send me something to look at.",
+        ],
+        pickup="Thirty seconds, go.",
+        play="Direct CSP / The Margin-Squeeze Play",
+        riq_terms={
+            "R": [r"\bmargin\b", r"\bcopilot\b", r"\bai\b", r"\bdirect\b",
+                  r"\brecurring revenue\b|\bmrr\b"],
+            "I": [r"\b365\b|\bmicrosoft\b", r"\bcsp\b", r"\bportals?\b",
+                  r"\bgta\b", r"\bmigrations?\b", r"\bthirty\b|\b30\b"],
+        },
+        source="Pax8 RIQ Master Framework Script 1",
+        pack="pax8",
+        evidence=[
+            "TrueIT, a direct CSP like yours, moved off manual licensing for "
+            "exactly that reason and came out with double digit margins.",
+        ],
+        scenarios=[
+            ObjectionScenario(
+                id="P1-S1",
+                position="after_opener",
+                setup=("Right after the opener, and the objection IS the "
+                       "hook's first answer."),
+                objection=("We're actually our own CSP, we buy direct from "
+                           "Microsoft."),
+                evidence=("TrueIT, a direct CSP like yours, moved off manual "
+                          "licensing for exactly that reason and came out "
+                          "with double digit margins."),
+                source="Pax8 RIQ Master Framework Script 1",
+            ),
+        ],
+        caller_company="Pax8",
+        meddic=MeddicFacts(
+            metrics="Thirty or so, small ones.",
+            economic_buyer="I'm the owner.",
+            decision_criteria=("backup or endpoint security — we cobble it "
+                               "together with a couple of vendors, it's a lot "
+                               "of portals"),
+            pain_echo="a lot of portals",
+        ),
+        pull="M,DC",
+    ),
+    RiqBrief(
+        id="P2",
+        persona="Marcus",
+        title="Owner of a twelve-person MSP on a legacy distributor",
+        company_desc=("a twelve-person MSP, a Microsoft shop servicing dozens "
+                      "of small business clients, buying most of its cloud "
+                      "through a legacy broadline distributor (Ingram)"),
+        external_trigger=("MSPs his size typically juggle three or four vendor "
+                          "portals, and the invoices that come with them"),
+        internal_signal=("they are a Microsoft shop servicing dozens of small "
+                         "business clients"),
+        challenge_hint=("When you add a client with five new seats, how many "
+                        "portals does your team actually touch to get them "
+                        "fully running?"),
+        status_quo=("Depends. Microsoft, maybe our backup vendor. Two or three "
+                    "portals. Ingram for most of it. It works. Cloud was never "
+                    "really their thing, though."),
+        pains=[
+            "touching two or three portals every time a client adds five new seats",
+            "juggling vendor portals and the invoices that come with them",
+            "Ingram works for hardware, but cloud was never really their thing",
+        ],
+        objections=[
+            "Depends. Microsoft, maybe our backup vendor. Two or three portals.",
+            "We already use a distributor — Ingram for most of it.",
+            "It works. Cloud was never really their thing, though.",
+            "We're fine where we are, thanks.",
+        ],
+        pickup="Go.",
+        play="Incumbent / The Billing-Drag Play",
+        riq_terms={
+            "R": [r"\bbilling\b", r"\bportals?\b", r"\binvoices?\b",
+                  r"\bdistributor\b", r"\bdrag\b"],
+            "I": [r"\bmicrosoft\b", r"\bfive\b|\b5\b", r"\bseats?\b",
+                  r"\bingram\b", r"\bdozens\b", r"\bbackup\b"],
+        },
+        source="Pax8 RIQ Master Framework Script 2",
+        pack="pax8",
+        evidence=[
+            "F1 Information Technologies said the same, they were losing hours "
+            "to a messy distributor relationship, switched to Pax8, and "
+            "reported triple cloud growth, a forty one percent sales increase "
+            "after our Academy courses, and a twenty two percent EBITDA "
+            "increase.",
+        ],
+        scenarios=[
+            ObjectionScenario(
+                id="P2-S2",
+                position="after_opener",
+                setup="Right after the opener, before the hook has landed.",
+                objection=("Depends. Microsoft, maybe our backup vendor. Two "
+                           "or three portals."),
+                evidence=("F1 Information Technologies said the same, they "
+                          "were losing hours to a messy distributor "
+                          "relationship, switched to Pax8, and reported "
+                          "triple cloud growth, a forty one percent sales "
+                          "increase after our Academy courses, and a twenty "
+                          "two percent EBITDA increase."),
+                source="Pax8 RIQ Master Framework Script 2",
+            ),
+        ],
+        caller_company="Pax8",
+        meddic=MeddicFacts(
+            metrics="dozens of small business clients",
+            decision_criteria=("Ingram for most of it. It works. Cloud was "
+                               "never really their thing, though."),
+            pain_echo="two or three portals",
+        ),
+        pull="DC",
+    ),
 ]
 
 
@@ -946,12 +1100,23 @@ WL_WHISPER_PRIMER = (
     "Mindbody, WellnessLiving, ISAAC, CAASI, QuickBooks, Zapier, spreadsheet."
 )
 
+PAX8_WHISPER_PRIMER = (
+    "A cold call with the owner or ops lead of an MSP about Pax8. "
+    "Terms used: MSP, Tier 1 CSP, CSP, Pax8, Ingram, distributor, PSA, "
+    "portals, seats, Microsoft 365, Copilot, Azure, AWS, EBITDA, "
+    "Channel Development, Academy, Professional Services, billing, "
+    "reconciliation, TrueIT, F1 Information Technologies, Braden, "
+    "LeafTech, NexusTek, Innovative Computing Systems, Solulan."
+)
+
 
 def whisper_primer_for(brief: RiqBrief) -> str:
     """Transcription bias for the brief's world; '' = use the profile primer.
     Same pack dispatch as buyer_addendum."""
     if brief.pack == "wl":
         return WL_WHISPER_PRIMER
+    if brief.pack == "pax8":
+        return PAX8_WHISPER_PRIMER
     return ""
 
 

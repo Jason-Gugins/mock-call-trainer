@@ -13,9 +13,9 @@ import riq_briefs as B
 
 class BriefBankTests(unittest.TestCase):
     def test_twelve_briefs_six_personas(self):
-        # AV bank only (ids not starting with "W"): the WellnessLiving owner
-        # pack (W1..) extends BRIEFS without touching the AV dozen.
-        av = [b for b in B.BRIEFS if not b.id.startswith("W")]
+        # AV bank only (pack == ""): pack extensions (wl, pax8, ..) extend
+        # BRIEFS without touching the AV dozen.
+        av = [b for b in B.BRIEFS if not b.pack]
         self.assertEqual(len(av), 12)
         personas = {b.persona for b in av}
         self.assertEqual(len(personas), 6)
@@ -23,7 +23,7 @@ class BriefBankTests(unittest.TestCase):
             self.assertEqual(len([b for b in av if b.persona == p]), 2)
 
     def test_unique_ids_v1_v2(self):
-        av = [b for b in B.BRIEFS if not b.id.startswith("W")]
+        av = [b for b in B.BRIEFS if not b.pack]
         ids = [b.id for b in av]
         self.assertEqual(len(ids), len(set(ids)))
         for b in av:
