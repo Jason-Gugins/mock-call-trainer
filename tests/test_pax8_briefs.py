@@ -726,11 +726,14 @@ class NumberNormalizationAndPullCapturedTests(unittest.TestCase):
             _turn(1, "Make it fast.",
                   "What would a marketplace have to save you a month to be "
                   "worth the switch?"),
+            _turn(2, "I don't know, a few hundred? And switching distributors is a pain.",
+                  "Fair enough, switching is a pain. How much does that "
+                  "billing admin cost you a month today?"),
         ]
         letters, note = Q.pull_captured(
             p3, turns, "Honestly? Five hundred dollars and my Saturdays back.",
         )
-        self.assertIn("M", letters)
+        self.assertEqual(letters, ["M", "I"])
         self.assertIn("Five hundred dollars and my Saturdays back", note)
 
     def test_pull_captured_script4_small_shop(self):
@@ -782,12 +785,16 @@ class NumberNormalizationAndPullCapturedTests(unittest.TestCase):
             _turn(2, "Nobody yet, honestly. We're still figuring out Copilot ourselves.",
                   "Still figuring out Copilot. How many of your clients have "
                   "asked about it so far?"),
+            _turn(3, "Four or five.",
+                  "Who else is pushing for Copilot on your clients' side?"),
         ]
-        letters, note = Q.pull_captured(p7, turns, "Four or five.")
-        self.assertIn("C", letters)
-        self.assertIn("M", letters)
+        letters, note = Q.pull_captured(
+            p7, turns, "Clients are pushing for Copilot, and Dana handles our rollout.",
+        )
+        self.assertEqual(letters, ["M", "I", "C"])
         self.assertIn("Copilot", note)
         self.assertIn("Four or five", note)
+        self.assertIn("Dana handles", note)
 
     def test_pull_captured_script8_regulated_vertical(self):
         p8 = B.get_brief("P8")

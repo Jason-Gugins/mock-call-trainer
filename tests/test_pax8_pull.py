@@ -464,6 +464,10 @@ class RiqChallengePax8ExtensionTests(unittest.TestCase):
                 "When a client needs to move off an old platform, how does "
                 "your team handle the risk question?"
             ),
+            "P10": (
+                "When a client asks you what Copilot actually does for them, "
+                "what do you say?"
+            ),
         }
         for label, line in hooks.items():
             with self.subTest(hook=label):
@@ -471,6 +475,43 @@ class RiqChallengePax8ExtensionTests(unittest.TestCase):
                     re.search(RG.RIQ_CHALLENGE_RE, line.lower()),
                     f"{label} hook missed RIQ_CHALLENGE_RE: {line!r}",
                 )
+
+    def test_p10_grid_and_full_call_pass_challenge_criterion(self):
+        p10 = B.get_brief("P10")
+        p10_delivery = (
+            "Hi Ben, this is Jason with Pax8. I know I'm calling you out of "
+            "the blue — do you have thirty seconds so I can tell you why I "
+            "called, and then you can tell me to go away? Around six in ten "
+            "small businesses say AI is required to stay competitive, and "
+            "for a fifteen-person Microsoft shop like yours — when a client "
+            "asks you what Copilot actually does for them, what do you say?"
+        )
+        passes, el = riq_grid.grid_score(p10_delivery, p10)
+        self.assertTrue(el["challenge"])
+        self.assertTrue(el["no_pitch"])
+        self.assertEqual(passes, 6)
+
+        turns = [
+            G.Turn(1, "llm", "", "Is this a sales call? Because I don't take them.",
+                   "Fair enough, it is a cold call — do you have thirty "
+                   "seconds so I can tell you why I called, and then you can "
+                   "hang up?"),
+            G.Turn(2, "llm", "", "Go.",
+                   "What the AI wave is doing to MSPs your size — when a "
+                   "client asks you what Copilot actually does for them, what "
+                   "do you say?"),
+            G.Turn(3, "llm", "", "We buy direct from Microsoft.",
+                   "Fair enough. How many clients are you managing through "
+                   "that direct setup?"),
+            G.Turn(4, "llm", "", "Forty, more or less.",
+                   "I'll email you one page on cutting out the admin, and if "
+                   "it resonates we can pick it up next Tuesday."),
+        ]
+        rep = RG.grade_riq(turns, p10)
+        by = {c.key: c.level for c in rep.criteria}
+        self.assertEqual(by["riq_challenge"], "STRONG")
+        self.assertEqual(by["riq_cta"], "PASS")
+        self.assertTrue(rep.verdict.startswith("YES"))
 
     def test_p3_grid_and_full_call_pass_challenge_criterion(self):
         p3 = B.get_brief("P3")
@@ -678,15 +719,13 @@ class Pax8GoldenFixtureTests(unittest.TestCase):
                     ),
                 ]
                 letters, note = Q.pull_captured(brief, turns, buyer_reply)
-                self.assertGreaterEqual(
-                    len(letters), 1,
-                    f"{tag} captured 0 pull letters on {text!r} / {buyer_reply!r}",
-                )
-                self.assertIn(
-                    self.EXPECTED_PRIMARY_LETTER[tag],
+                self.assertEqual(
                     letters,
-                    f"{tag} expected {self.EXPECTED_PRIMARY_LETTER[tag]} in {letters}",
+                    [self.EXPECTED_PRIMARY_LETTER[tag]],
+                    f"{tag} expected exact [{self.EXPECTED_PRIMARY_LETTER[tag]}], "
+                    f"got {letters}: {note}",
                 )
+                self.assertNotIn("stacked", note.lower())
                 self.assertTrue(note.startswith("Qualification pulled:"))
                 self.assertIn(buyer_reply, note)
 
@@ -762,6 +801,449 @@ class Pax8GoldenFixtureTests(unittest.TestCase):
                 ]
                 letters, note = Q.pull_captured(p1, turns, buyer_reply)
                 self.assertEqual(letters, [], f"{label} leaked {letters}: {note}")
+
+
+class Pax8ReviewFixPinsTests(unittest.TestCase):
+    """Pinned regression tests for all six post-build review findings (F1-F6)
+    and the two additive minor improvements."""
+
+    # ---- F1: One-letter-per-question + M/DC regex disambiguation -----------
+
+    def test_f1_have_to_save_belongs_to_m_not_dc(self):
+        self.assertEqual(
+            Q._match_question_letters(
+                "What would a marketplace have to save you a month to be worth the switch?"
+            ),
+            ["M"],
+        )
+        self.assertEqual(
+            Q._match_question_letters(
+                "What would a marketplace have to fix for your team?"
+            ),
+            ["DC"],
+        )
+
+    def test_f1_how_many_hours_reconciling_disambiguated_from_dc(self):
+        self.assertEqual(
+            Q._match_question_letters(
+                "How many hours a month does your team spend just reconciling vendor invoices?"
+            ),
+            ["M"],
+        )
+        self.assertEqual(
+            Q._match_question_letters(
+                "How do you reconcile vendor invoices each month?"
+            ),
+            ["DC"],
+        )
+
+    def test_f1_stacked_turn_captures_first_letter_and_notes_stack(self):
+        p1 = B.get_brief("P1")
+        stacked_q = (
+            "Can I ask how many clients you are managing today, and what "
+            "happens when one of them needs something outside Microsoft, "
+            "backup or endpoint security?"
+        )
+        turns = [
+            G.Turn(
+                index=1, stage_id="llm", expects="",
+                pm_line="We're actually our own CSP, we buy direct from Microsoft.",
+                text=stacked_q,
+                onset_latency=0.8, duration=5.0, internal_gaps=[],
+                is_objection=False, objection_label="", froze=False,
+            ),
+        ]
+        reply = (
+            "Thirty or so, small ones. Outside Microsoft we cobble it "
+            "together across portals."
+        )
+        letters, note = Q.pull_captured(p1, turns, reply)
+        self.assertEqual(letters, ["M"])
+        self.assertIn("also matched: DC (stacked", note)
+        self.assertIn("one letter per question", note)
+
+    def test_f1_p10_five_objections_land_nothing_until_pull_questions_asked(self):
+        p10 = B.get_brief("P10")
+        ack_only_turns = [
+            G.Turn(
+                index=i, stage_id="llm", expects="",
+                pm_line=scen.objection,
+                text="Fair enough, I hear you. Can I ask a quick question?",
+                onset_latency=0.8, duration=3.0, internal_gaps=[],
+                is_objection=False, objection_label="", froze=False,
+            )
+            for i, scen in enumerate(p10.scenarios, start=1)
+        ]
+        letters, note = Q.pull_captured(
+            p10, ack_only_turns, p10.scenarios[-1].objection,
+        )
+        self.assertEqual(letters, [])
+        self.assertIn("no letters captured", note.lower())
+
+    # ---- F2: Brush-off false captures eliminated ---------------------------
+
+    def test_f2_brush_offs_capture_zero_letters_across_all_banks(self):
+        p1 = B.get_brief("P1")
+        brush_offs = (
+            "No thanks, I'm busy.",
+            "Can't talk, I'm in a meeting.",
+            "We're good, take me off your list.",
+            "I'm not the one to ask.",
+            "No one here has time for that.",
+            "Zero chance we're switching.",
+        )
+        pull_questions = {
+            "M": "Can I ask how many clients you're managing today?",
+            "E": "Are you the owner?",
+            "DC": "Which distributor are you using today?",
+            "DP": "What time works to call you back for five minutes?",
+            "I": "What happens when a migration goes down?",
+            "C": "Who else is pushing for Copilot on your side?",
+        }
+        for reply in brush_offs:
+            for letter, question in pull_questions.items():
+                with self.subTest(letter=letter, reply=reply):
+                    turns = [
+                        G.Turn(
+                            index=1, stage_id="llm", expects="",
+                            pm_line="Go ahead.", text=question,
+                            onset_latency=0.8, duration=3.0, internal_gaps=[],
+                            is_objection=False, objection_label="", froze=False,
+                        ),
+                    ]
+                    letters, note = Q.pull_captured(p1, turns, reply)
+                    self.assertEqual(
+                        letters, [],
+                        f"brush-off {reply!r} leaked {letters} on {letter}: {note}",
+                    )
+
+    def test_f2_twenty_two_small_offices_does_not_land_c_or_other_letters(self):
+        p4 = B.get_brief("P4")
+        reply = "Twenty two, all small offices."
+        non_m_questions = {
+            "C": "Who else is asking about Copilot on your side?",
+            "E": "Are you the owner?",
+            "DP": "What time works to call you back for five minutes?",
+            "DC": "Which distributor are you using today?",
+            "I": "What happens when a migration fails?",
+        }
+        for letter, question in non_m_questions.items():
+            with self.subTest(letter=letter):
+                turns = [
+                    G.Turn(
+                        index=1, stage_id="llm", expects="",
+                        pm_line="Go ahead.", text=question,
+                        onset_latency=0.8, duration=3.0, internal_gaps=[],
+                        is_objection=False, objection_label="", froze=False,
+                    ),
+                ]
+                letters, note = Q.pull_captured(p4, turns, reply)
+                self.assertEqual(letters, [], f"{letter} leaked on {reply!r}: {note}")
+
+        # And on M, it still captures M cleanly.
+        m_turn = [
+            G.Turn(
+                index=1, stage_id="llm", expects="",
+                pm_line="Go ahead.",
+                text="Can I ask how many clients you're managing right now?",
+                onset_latency=0.8, duration=3.0, internal_gaps=[],
+                is_objection=False, objection_label="", froze=False,
+            ),
+        ]
+        letters, _note = Q.pull_captured(p4, m_turn, reply)
+        self.assertEqual(letters, ["M"])
+
+    def test_f2_e_drops_just_me_and_requires_ownership_context(self):
+        p1 = B.get_brief("P1")
+        e_turn = [
+            G.Turn(
+                index=1, stage_id="llm", expects="",
+                pm_line="Go ahead.", text="Are you the owner?",
+                onset_latency=0.8, duration=3.0, internal_gaps=[],
+                is_objection=False, objection_label="", froze=False,
+            ),
+        ]
+        letters, _ = Q.pull_captured(p1, e_turn, "Just me.")
+        self.assertEqual(letters, [])
+        for valid in (
+            "I'm the owner.",
+            "My business partner handles the vendors.",
+            "She handles the money.",
+            "That's... me, I guess?",
+        ):
+            with self.subTest(reply=valid):
+                letters, _ = Q.pull_captured(p1, e_turn, valid)
+                self.assertEqual(letters, ["E"])
+
+    def test_f2_c_and_dp_require_advocate_and_schedule_context(self):
+        p7 = B.get_brief("P7")
+        c_turn = [
+            G.Turn(
+                index=1, stage_id="llm", expects="",
+                pm_line="Go.",
+                text="Who else wants to be on that call?",
+                onset_latency=0.8, duration=3.0, internal_gaps=[],
+                is_objection=False, objection_label="", froze=False,
+            ),
+        ]
+        for valid in (
+            "Put the invite on Dana's calendar.",
+            "Dana handles our cloud stack.",
+            "I want to be on that call.",
+        ):
+            with self.subTest(c_reply=valid):
+                letters, _ = Q.pull_captured(p7, c_turn, valid)
+                self.assertEqual(letters, ["C"])
+
+        # "Send it to me" is an email brush-off, not a named champion.
+        letters, _ = Q.pull_captured(p7, c_turn, "Send it to me.")
+        self.assertEqual(letters, [])
+
+        p6 = B.get_brief("P6")
+        dp_turn = [
+            G.Turn(
+                index=1, stage_id="llm", expects="",
+                pm_line="No time this week.",
+                text="What time works to call you back for five minutes?",
+                onset_latency=0.8, duration=3.0, internal_gaps=[],
+                is_objection=False, objection_label="", froze=False,
+            ),
+        ]
+        for valid in (
+            "Four thirty, but make it quick.",
+            "Next Tuesday at 2 pm.",
+            "April 15 after our Q2 review.",
+        ):
+            with self.subTest(dp_reply=valid):
+                letters, _ = Q.pull_captured(p6, dp_turn, valid)
+                self.assertEqual(letters, ["DP"])
+
+    # ---- F3: Hook-echo guard -----------------------------------------------
+
+    def test_f3_hook_recite_only_never_satisfies_gate_across_all_ten_briefs(self):
+        for i in range(1, 11):
+            bid = f"P{i}"
+            with self.subTest(brief=bid):
+                brief = B.get_brief(bid)
+                turns = [
+                    G.Turn(
+                        index=1, stage_id="llm", expects="",
+                        pm_line=brief.pickup, text=brief.challenge_hint,
+                        onset_latency=0.8, duration=5.0, internal_gaps=[],
+                        is_objection=False, objection_label="", froze=False,
+                    ),
+                ]
+                letters, note = Q.pull_captured(
+                    brief, turns, brief.scenarios[0].objection,
+                )
+                self.assertTrue(
+                    set(letters) <= {"I"},
+                    f"{bid} hook-recite leaked non-I letters {letters}: {note}",
+                )
+                self.assertFalse(
+                    note.startswith("Qualification pulled:"),
+                    f"{bid} hook-recite falsely passed gate: {note}",
+                )
+                if bid != "P6":
+                    self.assertIn("hook mirror", note.lower())
+                    self.assertIn("post-hook pulls still needed", note.lower())
+
+    def test_f3_hook_plus_post_hook_pull_satisfies_gate(self):
+        p2 = B.get_brief("P2")
+        turns = [
+            G.Turn(
+                index=1, stage_id="llm", expects="",
+                pm_line="Go.", text=p2.challenge_hint,
+                onset_latency=0.8, duration=5.0, internal_gaps=[],
+                is_objection=False, objection_label="", froze=False,
+            ),
+            G.Turn(
+                index=2, stage_id="llm", expects="",
+                pm_line=p2.scenarios[0].objection,
+                text="Two or three portals. Which distributor are you using today?",
+                onset_latency=0.8, duration=4.0, internal_gaps=[],
+                is_objection=False, objection_label="", froze=False,
+            ),
+        ]
+        letters, note = Q.pull_captured(
+            p2, turns, "Ingram for most of it.",
+        )
+        self.assertIn("DC", letters)
+        self.assertNotIn("M", letters)
+        self.assertTrue(note.startswith("Qualification pulled:"))
+
+    # ---- F4: Dead-API FALLBACK pull scoping --------------------------------
+
+    def test_f4_dead_api_from_pickup_skips_qualification_on_p1(self):
+        def always_dies(path, payload):
+            raise llm_call.OpenRouterError("offline")
+
+        candidate = [
+            "Hi Dan, got thirty seconds?",
+            "Can I ask how many clients you're managing today?",
+            "Are you the owner?",
+            "What time works to call you back for five minutes?",
+        ]
+        for prof in ("procore", "generic_saas"):
+            with self.subTest(profile=prof):
+                it = iter(candidate)
+
+                def read_line(_prompt=""):
+                    try:
+                        return next(it)
+                    except StopIteration:
+                        raise EOFError from None
+
+                with tempfile.TemporaryDirectory() as tmp:
+                    old_sessions = llm_call.SESSIONS
+                    llm_call.SESSIONS = Path(tmp)
+                    buf = io.StringIO()
+                    try:
+                        with contextlib.redirect_stdout(buf):
+                            llm_call.run_llm_call(
+                                _args(brief="P1", profile=prof),
+                                transport=always_dies,
+                                input_fn=read_line,
+                            )
+                    finally:
+                        llm_call.SESSIONS = old_sessions
+                    out = buf.getvalue()
+                    tj = next(Path(tmp).glob("**/transcript.json"))
+                    md = next(Path(tmp).glob("**/report.md")).read_text(encoding="utf-8")
+                    data = json.loads(tj.read_text(encoding="utf-8"))
+
+                self.assertTrue(data["fallback"])
+                self.assertIn("qualification", data)
+                self.assertEqual(data["qualification"]["letters"], [])
+                self.assertIn(
+                    "qualification skipped — scripted fallback (not the brief's character)",
+                    data["qualification"]["note"],
+                )
+                self.assertIn("qualification skipped", out.lower())
+                self.assertIn("## Qualification", md)
+                self.assertIn("qualification skipped", md.lower())
+
+    def test_f4_dead_api_after_two_live_turns_keeps_only_live_letters(self):
+        class _DiesAfterTwoLiveTurns:
+            def __init__(self):
+                self.calls = 0
+
+            def __call__(self, path, payload):
+                self.calls += 1
+                if self.calls == 1:
+                    return {"choices": [{"message": {"content": "Thirty seconds, go."}}]}
+                if self.calls == 2:
+                    return {"choices": [{"message": {"content": "Thirty or so, small ones."}}]}
+                if self.calls == 3:
+                    return {"choices": [{"message": {
+                        "content": "Honestly, we cobble it together across portals.",
+                    }}]}
+                raise llm_call.OpenRouterError("network dropped on turn 3")
+
+        candidate = [
+            "Fair enough. Can I ask how many clients you're managing today?",
+            "What happens when a client needs something outside Microsoft, backup or security?",
+            "Are you the owner?",
+            "What time works to call you back for five minutes?",
+        ]
+        it = iter(candidate)
+
+        def read_line(_prompt=""):
+            try:
+                return next(it)
+            except StopIteration:
+                raise EOFError from None
+
+        with tempfile.TemporaryDirectory() as tmp:
+            old_sessions = llm_call.SESSIONS
+            llm_call.SESSIONS = Path(tmp)
+            buf = io.StringIO()
+            try:
+                with contextlib.redirect_stdout(buf):
+                    llm_call.run_llm_call(
+                        _args(brief="P1", profile="procore"),
+                        transport=_DiesAfterTwoLiveTurns(),
+                        input_fn=read_line,
+                    )
+            finally:
+                llm_call.SESSIONS = old_sessions
+            tj = next(Path(tmp).glob("**/transcript.json"))
+            data = json.loads(tj.read_text(encoding="utf-8"))
+
+        self.assertTrue(data["fallback"])
+        self.assertEqual(data["qualification"]["letters"], ["M", "DC"])
+        self.assertIn("Thirty or so, small ones.", data["qualification"]["note"])
+        self.assertIn("cobble it together", data["qualification"]["note"])
+
+    # ---- F5: Inline [[HANGUP]] stripped end-to-end -------------------------
+
+    def test_f5_inline_hangup_strips_marker_from_all_outputs(self):
+        candidate = [
+            "Fair enough. Can I ask how many clients you're managing today?",
+        ]
+        buyer = [
+            "Thirty seconds, go.",
+            "Thirty or so, small ones. [[HANGUP]]",
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            out, _transport = _run_llm(tmp, buyer, candidate, brief="P1")
+            tj = next(Path(tmp).glob("**/transcript.json"))
+            md = next(Path(tmp).glob("**/report.md")).read_text(encoding="utf-8")
+            data = json.loads(tj.read_text(encoding="utf-8"))
+
+        self.assertEqual(data["qualification"]["letters"], ["M"])
+        self.assertEqual(
+            data["qualification"]["note"],
+            "Qualification pulled: Metrics — Thirty or so, small ones.",
+        )
+        self.assertNotIn("[[", out)
+        self.assertNotIn("[[", md)
+        self.assertNotIn("[[", data["qualification"]["note"])
+
+    # ---- Minor fixes: CTA variants + report.md ## Qualification ------------
+
+    def test_minor_callback_and_low_friction_variants_pass_cta(self):
+        for line in (
+            "I'll ring you at four thirty.",
+            "Sounds good, four thirty works.",
+            "Sounds good, 4:30 then.",
+        ):
+            with self.subTest(callback=line):
+                level, _ = RG._cta_level([], line)
+                self.assertEqual(level, RG.PASS)
+
+        for line in (
+            "I'll email you one page on billing.",
+            "Happy to send over a one pager.",
+        ):
+            with self.subTest(email=line):
+                level, _ = RG._cta_level([], line)
+                self.assertEqual(level, RG.PASS)
+
+    def test_minor_report_md_renders_qualification_for_pax8_only(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            _out, _t = _run_llm(
+                tmp,
+                ["Thirty seconds, go.", "Thirty or so, small ones.\n[[HANGUP]]"],
+                ["Fair enough. Can I ask how many clients you're managing today?"],
+                brief="P1",
+            )
+            p1_md = next(Path(tmp).glob("**/report.md")).read_text(encoding="utf-8")
+        self.assertIn("## Qualification", p1_md)
+        self.assertIn("**Letters:** M", p1_md)
+        self.assertIn("Metrics — Thirty or so, small ones.", p1_md)
+
+        for bid in ("A1", "W1"):
+            with self.subTest(brief=bid):
+                with tempfile.TemporaryDirectory() as tmp:
+                    _out, _t = _run_llm(
+                        tmp,
+                        ["Sure, quick.", "Okay.\n[[HANGUP]]"],
+                        ["Hi, got thirty seconds?"],
+                        brief=bid,
+                    )
+                    md = next(Path(tmp).glob("**/report.md")).read_text(encoding="utf-8")
+                self.assertNotIn("## Qualification", md)
 
 
 if __name__ == "__main__":

@@ -12,6 +12,8 @@ so the buyer behaves like the trained prospects in the interview playbooks.
 """
 from __future__ import annotations
 
+import re
+
 DIFFICULTY_RULES = {
     "normal": (
         "You are skeptical but fair. You give real time to anyone who asks for it "
@@ -157,6 +159,8 @@ def build_turn_message(candidate_text: str, warmth: int, turn: int,
 def strip_meta(text: str) -> str:
     out = "\n".join(ln for ln in (text or "").splitlines()
                     if not ln.strip().startswith("[["))
+    out = re.sub(r"[ \t]*\[\[[^\]]*\]\][ \t]*", " ", out)
+    out = "\n".join(ln.strip() for ln in out.splitlines())
     return out.strip()
 
 

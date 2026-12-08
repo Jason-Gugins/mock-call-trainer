@@ -120,6 +120,9 @@ LETTER_NAMES: Dict[str, str] = {
     "C": "Champion",
 }
 
+_DC_RECONCILE_PAT = r"\breconcil(e|ing)\b.{0,35}\b(invoices?|billing)\b"
+_M_HOURS_RE = re.compile(r"\bhow many\b.{0,30}\bhours?\b")
+
 PULL_QUESTION_BANKS: Dict[str, List[str]] = {
     "M": [
         r"\bhow many\b.{0,60}\b(members?|students?|clients?|no-?shows?|"
@@ -138,10 +141,10 @@ PULL_QUESTION_BANKS: Dict[str, List[str]] = {
         r"\b(which|what) distributor\b",
         r"\boutside microsoft\b|\b(backup|endpoint|security|stack)\b.{0,40}"
         r"\b(vendors?|portals?|needs?|happens?)\b",
-        r"\breconcil(e|ing)\b.{0,35}\b(invoices?|billing|vendors?)\b",
+        _DC_RECONCILE_PAT,
         r"\bwhat'?s the (one thing|biggest)\b.{0,45}\b(solve|fix|cover|"
         r"headache|time sink|admin|billing)\b",
-        r"\bwhat would (a marketplace|it) (have to|need to) (save|do|fix|"
+        r"\bwhat would (a marketplace|it) (have to|need to) (do|fix|"
         r"cover)\b",
     ],
     "DP": [
@@ -160,7 +163,9 @@ PULL_QUESTION_BANKS: Dict[str, List[str]] = {
     ],
     "C": [
         r"\bwho is helping your clients\b.{0,40}\b(ai|copilot)\b",
-        r"\b(asking|pushing|bringing up)\b.{0,35}\b(ai|copilot)\b",
+        r"\b(?:who'?s|who is|who else|anyone|clients?|customers?|users?|team)\b"
+        r".{0,35}\b(?:asking|pushing|bringing up)\b.{0,35}\b(?:ai|copilot)\b",
+        r"\bwho else\b.{0,35}\b(?:on that call|involved|handles|runs|owns)\b",
     ],
 }
 
@@ -288,9 +293,15 @@ def normalize_number_words(text: str) -> str:
 # --------------------------------------------------------------------------
 
 _PURE_DEFLECTION_RE = re.compile(
-    r"^\s*(no|nope|nah|not interested|no time|i'?m good|we'?re fine|"
+    r"^(?:\s*(?:no|nope|nah|not interested|no time|i'?m good|we'?re fine|"
     r"we'?re good|gotta go|have to go|i don'?t know|not sure|no idea|"
-    r"none|nothing|nothing really)\W*$",
+    r"none|nothing|nothing really)\W*)$"
+    r"|\btake me off (?:your|the) list\b"
+    r"|\bno (?:one|body) here has time\b"
+    r"|\bzero chance\b"
+    r"|\bi'?m (?:busy|in a meeting|not the one)\b"
+    r"|\bcan'?t talk\b"
+    r"|\bno thanks\b",
     re.IGNORECASE,
 )
 
@@ -305,36 +316,54 @@ _FACT_CHECKS: Dict[str, re.Pattern] = {
         re.IGNORECASE,
     ),
     "E": re.compile(
-        r"\b(me|myself|owner|co-?owner|i am|i'?m|partner|boss|my call|"
-        r"i make|i handle|i decide|i own|i sign|ceo|president|director|"
-        r"vp|manager|founder)\b",
+        r"\bi'?m the (?:owner|co-?owner|founder|ceo|boss|partner|president|director)\b|"
+        r"\bthat'?s\.{0,3}\s*me\b|"
+        r"\bmy (?:partner|business partner|co-?owner|co-?founder|boss)\b|"
+        r"\b(?:she|he|they) (?:handles?|controls?|owns?|makes?|signs?|runs?) "
+        r"(?:the )?(?:money|budget|vendors?|spend|calls?|decisions?)\b|"
+        r"\b(?:owner|co-?owner|founder|ceo|president|director|vp|partner|boss|"
+        r"my call|i make|i handle|i decide|i own|i sign)\b",
         re.IGNORECASE,
     ),
     "DC": re.compile(
-        r"\b(ingram|td synnex|synnex|arrow|d&h|direct|microsoft|portals?|"
+        r"\b(?:ingram|td synnex|synnex|arrow|d&h|direct|microsoft|portals?|"
         r"vendors?|billing|admin|hours?|backup|security|endpoint|cobble|"
         r"spreadsheets?|cloud|saturdays?|invoices?|reconcil\w*|ai|copilot|"
-        r"marketplace|distributor|\d{2,})\b",
+        r"marketplace|distributor)\b|"
+        r"\$\d+|\b\d+\s+dollars?\b",
         re.IGNORECASE,
     ),
     "DP": re.compile(
-        r"\b(\d+|monday|tuesday|wednesday|thursday|friday|tomorrow|"
-        r"next week|morning|afternoon|evening|quarter|renewal|contract|"
-        r"spring|fall|month|project|migration|azure|practice|clinic|risky|"
+        r"\b(?:1[0-2]|[1-9])(?::[0-5]\d|\s+(?:00|15|30|45))\b|"
+        r"\b(?:1[0-2]|[1-9])(?::[0-5]\d)?\s*(?:a\.?m\.?|p\.?m\.?|o'?clock)\b|"
+        r"\bat\s+(?:1[0-2]|[2-9])\b|"
+        r"\b(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|"
+        r"tomorrow|next \w+|morning|afternoon|evening|quarter|q[1-4]|"
+        r"january|february|march|april|may|june|july|august|september|"
+        r"october|november|december|renewal|contract|spring|fall|"
+        r"project|migration|azure|practice|clinic|risky|"
         r"passed|turned down|google workspace)\b",
         re.IGNORECASE,
     ),
     "I": re.compile(
         r"\b(pain|painfully|spreadsheets?|cobble|portals?|waste|hours?|"
-        r"saturdays?|figuring out|nobody|turn down|turned down|risky|risk|"
+        r"saturdays?|figuring out|turn down|turned down|risky|risk|"
         r"passed|downtime|manual|messy|losing|hard|tough|killing|slammed|"
         r"stuck|admin|billing|leak\w*|margin|behind|missing|struggl\w*|"
         r"patient safety)\b",
         re.IGNORECASE,
     ),
     "C": re.compile(
-        r"\b(\d+|clients?|team|staff|techs?|owner|ops|nobody|me|asking|"
-        r"pushing|copilot|ai|customers?|users?)\b",
+        r"\b(?:put|send) (?:it|the invite) (?:on|to) "
+        r"(?!me\b|my\b|us\b|our\b|info\b|email\b|the\b|that\b|this\b)[a-z]{2,}\b|"
+        r"\b(?!who\b|what\b|which\b|nobody\b|no\b|nothing\b|never\b|not\b|"
+        r"someone\b|anyone\b|everyone\b|this\b|that\b|just\b|already\b|"
+        r"our\b|my\b|your\b|their\b|its\b|the\b|it\b|we\b|they\b|you\b)"
+        r"[a-z]{2,} (?:runs|handles|owns)\b|"
+        r"\bwants? to be on that call\b|"
+        r"\b(?:clients?|customers?|users?) (?:are |have been |keep )?"
+        r"(?:asking|pushing|bringing up)\b|"
+        r"\b(?:asking|pushing) (?:about|for) (?:ai|copilot)\b",
         re.IGNORECASE,
     ),
 }
@@ -348,13 +377,61 @@ _MEDDIC_FIELD_FOR_LETTER: Dict[str, str] = {
     "C": "champion",
 }
 
+_STOPWORDS = frozenset({
+    "a", "an", "the", "is", "are", "was", "were", "be", "been", "being",
+    "to", "of", "in", "on", "for", "with", "at", "by", "from", "into",
+    "or", "and", "but", "if", "so", "as", "than", "then", "that", "this",
+    "these", "those", "it", "its", "you", "your", "yours", "we", "our",
+    "they", "their", "them", "he", "she", "him", "her", "i", "me", "my",
+    "do", "does", "did", "have", "has", "had", "would", "could", "should",
+    "can", "will", "just", "actually", "really", "very", "about", "what",
+    "when", "where", "who", "whom", "which", "how", "why", "there", "here",
+    "up", "out", "off", "get", "got", "going", "say", "all", "not", "too",
+})
+
+
+def _split_sentences(text: str) -> List[str]:
+    return [s.strip() for s in re.split(r"(?<=[.!?])\s+", (text or "").strip()) if s.strip()]
+
+
+def _content_words(text: str) -> set:
+    return {
+        w for w in re.findall(r"[a-z0-9]+", (text or "").lower())
+        if w not in _STOPWORDS and len(w) >= 2
+    }
+
+
+def _hint_content_targets(brief) -> List[set]:
+    hint = (getattr(brief, "challenge_hint", "") or "").strip()
+    if not hint or hint.lower().startswith("none yet"):
+        return []
+    targets: List[set] = []
+    full_cw = _content_words(hint)
+    if full_cw:
+        targets.append(full_cw)
+    if ":" in hint:
+        after = hint.split(":", 1)[1].strip()
+        sub_cw = _content_words(after)
+        if sub_cw and sub_cw != full_cw:
+            targets.append(sub_cw)
+    return targets
+
+
+def _is_hook_sentence(sentence: str, hint_targets: List[set]) -> bool:
+    if not hint_targets:
+        return False
+    sw = _content_words(sentence)
+    if not sw:
+        return False
+    return any(len(hw & sw) / len(hw) > 0.60 for hw in hint_targets)
+
 
 def _reply_has_fact(letter: str, reply: str, brief=None) -> bool:
     """Return True if the buyer's reply carries a real answer/fact for `letter`."""
     cleaned = (reply or "").strip()
     if not cleaned:
         return False
-    if _PURE_DEFLECTION_RE.match(cleaned):
+    if _PURE_DEFLECTION_RE.search(cleaned):
         return False
     norm = normalize_number_words(cleaned)
     checker = _FACT_CHECKS.get(letter)
@@ -366,8 +443,16 @@ def _reply_has_fact(letter: str, reply: str, brief=None) -> bool:
     expected = getattr(meddic, field_name, "") if (meddic and field_name) else ""
     if expected:
         exp_norm = normalize_number_words(expected).lower()
-        exp_tokens = {w for w in re.findall(r"[a-z0-9]+", exp_norm) if len(w) >= 3 or w.isdigit()}
-        rep_tokens = {w for w in re.findall(r"[a-z0-9]+", norm.lower()) if len(w) >= 3 or w.isdigit()}
+        exp_tokens = {
+            w for w in re.findall(r"[a-z0-9]+", exp_norm)
+            if (len(w) >= 3 or (w.isdigit() and w not in ("0", "1")))
+            and w not in _STOPWORDS
+        }
+        rep_tokens = {
+            w for w in re.findall(r"[a-z0-9]+", norm.lower())
+            if (len(w) >= 3 or (w.isdigit() and w not in ("0", "1")))
+            and w not in _STOPWORDS
+        }
         if exp_tokens and len(exp_tokens & rep_tokens) >= 2:
             return True
     return False
@@ -377,9 +462,26 @@ def _match_question_letters(candidate_text: str) -> List[str]:
     low = re.sub(r"\s+", " ", (candidate_text or "").lower()).strip()
     if not low:
         return []
+    sents = _split_sentences(low)
     matched: List[str] = []
     for letter in LETTER_ORDER:
-        if any(re.search(pat, low) for pat in PULL_QUESTION_BANKS[letter]):
+        if letter == "DC":
+            hit = False
+            for pat in PULL_QUESTION_BANKS["DC"]:
+                if pat == _DC_RECONCILE_PAT:
+                    # "how many ... hours ... reconciling invoices" belongs to M, not DC.
+                    if any(
+                        re.search(pat, s) and not _M_HOURS_RE.search(s)
+                        for s in sents
+                    ):
+                        hit = True
+                        break
+                elif re.search(pat, low):
+                    hit = True
+                    break
+            if hit:
+                matched.append(letter)
+        elif any(re.search(pat, low) for pat in PULL_QUESTION_BANKS[letter]):
             matched.append(letter)
     return matched
 
@@ -388,6 +490,7 @@ def pull_captured(
     brief,
     turns: Sequence,
     last_buyer_reply: str = "",
+    fallback_from_turn: int = 0,
 ) -> Tuple[List[str], str]:
     """Detect MEDDIC qualification pulls on candidate turns paired with buyer replies.
 
@@ -395,30 +498,96 @@ def pull_captured(
     last, and with `last_buyer_reply` for the final turn (because a buyer
     reply that ends the call never creates a subsequent Turn).
 
+    `fallback_from_turn` (1-based; 0 = no fallback) bounds grading to live
+    pre-fallback turns only. If fallback happened before any live turn had a
+    live reply (`fallback_from_turn == 1`), pull capture is skipped.
+
     Returns `(letters_found, note)` where `letters_found` is the ordered list
     of distinct MEDDIC letters captured and `note` is the formatted console /
-    handoff summary (or a coach line when no letters were captured).
+    handoff summary (or a coach line when no post-hook letters were captured).
     """
-    captured: Dict[str, str] = {}
     turn_list = list(turns)
+    if fallback_from_turn == 1:
+        return [], "qualification skipped — scripted fallback (not the brief's character)"
+
+    hint_targets = _hint_content_targets(brief)
+    captured: Dict[str, str] = {}
+    hook_only_letters: set = set()
+    stacked_extras: List[str] = []
+    hook_mirror_seen = False
+
     for i, turn in enumerate(turn_list):
+        if fallback_from_turn > 0 and (i + 1) >= fallback_from_turn:
+            break
+
         cand_text = getattr(turn, "text", "") or ""
         if i + 1 < len(turn_list):
             buyer_reply = getattr(turn_list[i + 1], "pm_line", "") or ""
         else:
             buyer_reply = last_buyer_reply or ""
-        for letter in _match_question_letters(cand_text):
+
+        sents = _split_sentences(cand_text)
+        hook_sents = [s for s in sents if _is_hook_sentence(s, hint_targets)]
+        post_sents = [s for s in sents if not _is_hook_sentence(s, hint_targets)]
+        post_matched = _match_question_letters(" ".join(post_sents)) if post_sents else []
+
+        if hook_sents and not post_matched:
+            # Hook-recite-only turn: earns at most hook letter I and cannot
+            # satisfy the >=1-letter post-hook gate alone.
+            hook_mirror_seen = True
+            if "I" not in captured and _reply_has_fact("I", buyer_reply, brief=brief):
+                captured["I"] = buyer_reply.strip()
+                hook_only_letters.add("I")
+            continue
+
+        matched = post_matched if hook_sents else _match_question_letters(cand_text)
+        if not matched:
+            continue
+
+        # One letter per question: capture only the first matched letter per
+        # turn (in LETTER_ORDER) that receives a verified buyer fact.
+        chosen = None
+        for letter in matched:
             if letter in captured:
                 continue
             if _reply_has_fact(letter, buyer_reply, brief=brief):
                 captured[letter] = buyer_reply.strip()
+                hook_only_letters.discard(letter)
+                chosen = letter
+                break
 
+        if chosen is not None and len(matched) > 1:
+            for extra in matched:
+                if extra != chosen and extra not in stacked_extras:
+                    stacked_extras.append(extra)
+
+    post_hook_letters = [
+        l for l in LETTER_ORDER if l in captured and l not in hook_only_letters
+    ]
     letters_found = [l for l in LETTER_ORDER if l in captured]
-    if letters_found:
+
+    if post_hook_letters:
         parts = [f"{LETTER_NAMES[l]} — {captured[l]}" for l in letters_found]
-        return letters_found, "Qualification pulled: " + " | ".join(parts)
+        note = "Qualification pulled: " + " | ".join(parts)
+        if stacked_extras:
+            ordered_extras = [l for l in LETTER_ORDER if l in stacked_extras]
+            note += (
+                f" | also matched: {', '.join(ordered_extras)} "
+                "(stacked — one letter per question)"
+            )
+        return letters_found, note
 
     target = getattr(brief, "pull", "") or ""
+    if hook_mirror_seen:
+        pain_part = f" (Identify Pain — {captured['I']})" if letters_found else ""
+        target_part = f" (target pull: {target})" if target else ""
+        return letters_found, (
+            f"Qualification: hook mirror — post-hook pulls still needed"
+            f"{pain_part}{target_part} — ask one MEDDIC qualification "
+            "question after the hook (one letter per question) to earn a "
+            "real handoff note."
+        )
+
     if target:
         return [], (
             f"Qualification: no letters captured (target pull: {target}) — "

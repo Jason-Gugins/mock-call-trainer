@@ -114,6 +114,16 @@ class TurnMessageTests(unittest.TestCase):
         self.assertTrue(P.is_hangup("Thursday works. Send the invite.\n[[HANGUP]]"))
         self.assertFalse(P.is_hangup("see you Thursday"))
 
+    def test_strip_meta_removes_inline_hangup_tags(self):
+        raw = "Thirty or so, small ones. [[HANGUP]]"
+        self.assertTrue(P.is_hangup(raw))
+        cleaned = P.strip_meta(raw)
+        self.assertEqual(cleaned, "Thirty or so, small ones.")
+        self.assertNotIn("[[", cleaned)
+        mixed = "Thirty or so [[META]] small ones. [[HANGUP]]"
+        self.assertEqual(P.strip_meta(mixed), "Thirty or so small ones.")
+        self.assertNotIn("[[", P.strip_meta(mixed))
+
     def test_pickup_does_not_claim_caller_silence(self):
         msg = P.build_turn_message("", warmth=50, turn=1, max_turns=16)
         self.assertNotIn("[silence]", msg)

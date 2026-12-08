@@ -28,7 +28,7 @@ import csv
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import List
+from typing import Dict, List, Optional
 
 import grader
 import profiles
@@ -45,10 +45,14 @@ STRONG, PASS, FAIL = "STRONG", "PASS", "FAIL"
 
 # Low-friction CTA: one-pager / interest ask (AV playbook CTA variants doctrine).
 LOW_FRICTION_RE = (r"\bsend (you|me) (the |a )?(one|2|two)[- ]pager?\b"
+                   r"|\bemail (you|me) (the |a )?(one|1)[- ]pager?\b"
+                   r"|\bone[- ]pager\b"
                    r"|\bone-?page (breakdown|rundown|overview)\b"
                    r"|\bif it resonates\b|\bwant me to send\b")
 CALLBACK_RE = (r"\bi'?ll call (you )?(right )?(back|after)\b"
-               r"|\bcall (me|you) (back|after|when)\b")
+               r"|\bcall (me|you) (back|after|when)\b"
+               r"|\bring (you|me) (at|by)\b"
+               r"|\bsounds good\b.{0,30}\b(?:four|4)(?::?30| thirty)\b")
 
 # RIQ challenge shape ("how are you currently handling X without risking Y");
 # the real debrief call uses this phrasing. Public: the wave-2 drill modules
@@ -63,7 +67,8 @@ RIQ_CHALLENGE_RE = (r"\bhow (are|do|did) you (currently |actually )?"
                     r"|\bhow do you fill\b|\bwhat'?s (she|he) going to\b|\bwhose\b"
                     r"|\bis it most of\b|\bwhat failed\b|\bhow do your\b"
                     r"|\bwhat keeps your\b|\bwhat would (a |the )?\w+ have to\b"
-                    r"|\bwho is helping\b|\bhow does your team handle\b")
+                    r"|\bwho is helping\b|\bhow does your team handle\b"
+                    r"|\bwhen a client asks\b.{0,50}\bwhat do you\b")
 
 
 @dataclass
@@ -91,6 +96,7 @@ class RiqReport:
     turn_starts: List[float] = field(default_factory=list)   # segment offsets (s)
     model: str = ""
     fallback: bool = False
+    qualification: Optional[Dict] = None
 
     @property
     def score_line(self) -> str:
@@ -354,6 +360,17 @@ def render_markdown(rep: RiqReport, session_id: str, wav_name: str = "") -> str:
     for i, item in enumerate(rep.coach_first, 1):
         L.append(f"{i}. {item}")
     L.append("")
+    qual = getattr(rep, "qualification", None)
+    if qual:
+        L.append("## Qualification")
+        L.append("")
+        letters = qual.get("letters") or []
+        if letters:
+            L.append(f"- **Letters:** {', '.join(letters)}")
+        note = qual.get("note") or ""
+        if note:
+            L.append(f"- **Summary:** {note}")
+        L.append("")
     L.append("## Full transcript")
     L.append("")
     for t in rep.turns:

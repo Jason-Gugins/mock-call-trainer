@@ -94,6 +94,7 @@ class LlmCallState:
     crash: str = ""                    # exception repr when the net catches one
     observer: object = None            # UI event sink; None = CLI (no events)
     last_buyer_reply: str = ""         # buyer's final reply (even on hangup/EOF/cap)
+    fallback_from_turn: int = 0        # 0 = never; 1-based first scripted turn
 
 
 # --------------------------------------------------------------------------
@@ -133,6 +134,8 @@ def _next_buyer_line(state: LlmCallState, messages: List[Dict],
             raw = chat(messages, model=model or None, transport=transport)
     except OpenRouterError:
         state.fallback = True
+        if not state.fallback_from_turn:
+            state.fallback_from_turn = max(1, len(state.turns))
         state.script = persona.build_script(difficulty, script_rng, profile)
         print("  [buyer] the buyer API is unreachable -- the scripted offline "
               "persona finishes this call (not the brief's character). "
@@ -199,8 +202,10 @@ def _persist(outdir: Path, session_id: str, state: LlmCallState, brief,
             or getattr(brief, "pull", "")
             or getattr(brief, "meddic", None) is not None):
         qual_letters, qual_note = qualify.pull_captured(
-            brief, state.turns, state.last_buyer_reply)
+            brief, state.turns, state.last_buyer_reply,
+            fallback_from_turn=state.fallback_from_turn)
         qualification = {"letters": qual_letters, "note": qual_note}
+        report.qualification = qualification
         print(f"\n  {qual_note}")
 
     wrote_audio = False
