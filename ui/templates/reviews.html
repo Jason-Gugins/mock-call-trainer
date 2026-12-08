@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Reviews{% endblock %}
+{% block page %}reviews{% endblock %}
+{% block content %}
+<h1>Reviews</h1>
+<p class="sub">Every saved full call — CLI and UI alike. Newest first.</p>
+<div class="err" id="reviews-err" hidden></div>
+<div class="row">
+  <label class="lbl" for="kind">Kind</label>
+  <select id="kind">
+    <option value="">All</option>
+    <option value="llm">LLM buyer</option>
+    <option value="offline">Offline persona</option>
+  </select>
+</div>
+<div class="card">
+  <table class="sessions">
+    <thead><tr>
+      <th>Session</th><th>Kind</th><th>Brief</th><th>Difficulty</th>
+      <th>Criteria</th><th>Turns</th><th>Flags</th>
+    </tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+  <p class="sub" id="empty" hidden>No sessions yet. Run a call from Setup or the CLI.</p>
+</div>
+{% endblock %}
+{% block script %}
+<script>
+async function load() {
+  try {
+    const kind = el("kind").value;
+    const data = await api("/api/sessions?limit=200" + (kind ? "&kind=" + kind : ""));
+    el("empty").hidden = data.sessions.length > 0;
+    el("rows").innerHTML = data.sessions.map(s => `
+      <tr><td colspan="7" style="padding:0">
+        <a href="/review/${esc(s.kind)}/${esc(s.session)}" style="display:grid;grid-template-columns:170px 70px 70px 90px 70px 60px 1fr;gap:8px;padding:10px">
+          <span class="mono">${esc(sidDate(s.session))}</span>
+          <span><span class="chip">${esc(s.kind)}</span></span>
+          <span>${esc(s.brief)}</span>
+          <span>${esc(s.difficulty)}</span>
+          <span class="mono">${s.criteria_passed}/5</span>
+          <span class="mono">${s.turns}</span>
+          <span>
+            ${s.fallback ? '<span class="chip chip-warn">fallback</span>' : ""}
+            ${s.crash ? '<span class="chip chip-bad">partial</span>' : ""}
+            ${s.has_audio ? '<span class="chip chip-info">audio</span>' : ""}
+          </span>
+        </a>
+      </td></tr>`).join("");
+  } catch (e) { showErr("reviews-err", e.message); }
+}
+el("kind").addEventListener("change", load);
+load();
+</script>
+{% endblock %}

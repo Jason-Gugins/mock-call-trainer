@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% block title %}Scorecard{% endblock %}
+{% block page %}reviews{% endblock %}
+{% block bodyattrs %}data-kind="{{ kind }}" data-session="{{ session_id }}"{% endblock %}
+{% block content %}
+<div class="err" id="review-err" hidden></div>
+<div class="score-head">
+  <div class="score-big"><span id="score">–</span><small> / 5</small></div>
+  <div>
+    <h1 id="review-title">Loading…</h1>
+    <p class="sub" id="review-sub"></p>
+  </div>
+</div>
+<p id="verdict"></p>
+<div class="crit-grid" id="criteria"></div>
+<h2>Leaks</h2>
+<div class="leak-grid" id="leaks"></div>
+<h2>Pace</h2>
+<div class="leak-grid" id="pace"></div>
+<h2>Transcript</h2>
+<div class="transcript" id="transcript"></div>
+<h2>Listen back</h2>
+<div id="audio-box"><p class="sub">No audio for this session.</p></div>
+<details>
+  <summary>Full report (report.md, exactly as the CLI wrote it)</summary>
+  <pre class="report" id="report"></pre>
+</details>
+<div class="row">
+  <a class="btn" href="/setup">Retry scenario</a>
+  <a class="btn btn-ghost" href="/reviews">All reviews</a>
+</div>
+{% endblock %}
+{% block script %}
+<script>
+const KIND = document.body.dataset.kind;
+const SID = document.body.dataset.session;
+const CRIT_NAMES = {
+  riq_opener: "Opener", riq_hook: "Hook", riq_challenge: "Challenge",
+  riq_cta: "CTA", riq_listen: "Listen",
+  c1_industry_language: "Industry language", c2_targeted_questions: "Targeted questions",
+  c3_uncover_pain: "Uncover pain", c4_book_followup: "Book follow-up",
+  c5_handle_objections: "Handle objections"
+};
+const LEAK_NAMES = {
+  opener_latency: "Opener latency (s)", objection_pause: "Objection pause (s)",
+  ack_rate: "Ack rate (%)", pitch_before_pain: "Pitch before pain",
+  filler_rate: "Filler rate", longest_turn: "Longest turn (s)",
+  banned_words: "Banned words", freezes: "Freezes", talk_time: "Talk time (s)"
+};
+function bubble(who, text, meta) {
+  const div = document.createElement("div");
+  div.className = "bubble " + (who === "buyer" ? "bubble-buyer" : "bubble-rep");
+  div.innerHTML = `<span class="who">${esc(who === "buyer" ? "Buyer" : "You")}</span>${esc(text)}` +
+    (meta ? `<span class="meta mono">${esc(meta)}</span>` : "");
+  el("transcript").appendChild(div);
+}
+async function load() {
+  try {
+    const data = await api(`/api/sessions/${KIND}/${SID}`);
+    const t = data.transcript;
+    const crit = t.criteria || {};
+    const passed = Object.values(crit).filter(v => v === "PASS" || v === "STRONG").length;
+    el("score").textContent = passed;
+    el("review-title").textContent = (t.brief || KIND) + " · " + sidDate(t.session);
+    el("review-sub").textContent =
+      [t.kind, t.difficulty, t.model, t.fallback ? "fallback persona" : ""].filter(Boolean).join(" · ");
+    el("verdict").innerHTML = esc(t.verdict || "") +
+      (t.crash ? ` <span class="chip chip-bad">CRASH: ${esc(t.crash)}</span>` : "");
+    el("criteria").innerHTML = Object.entries(crit).map(([k, v]) =>
+      `<div class="card crit"><span class="lvl lvl-${esc(v)}">${esc(v)}</span>` +
+      `<span class="name">${esc(CRIT_NAMES[k] || k)}</span></div>`).join("");
+    const leaks = t.leaks || {};
+    el("leaks").innerHTML = Object.entries(leaks).map(([k, v]) =>
+      `<div class="card leak"><span class="v mono">${esc(v)}</span>` +
+      `<span class="k">${esc(LEAK_NAMES[k] || k)}</span></div>`).join("");
+    const reps = (t.turns || []).filter(x => x.who === "you");
+    const buyers = (t.turns || []).filter(x => x.who === "buyer");
+    const words = reps.reduce((n, x) => n + (x.text || "").split(/\s+/).filter(Boolean).length, 0);
+    const secs = reps.reduce((n, x) => n + (x.duration || 0), 0);
+    const buyerSecs = buyers.reduce((n, x) => n + (x.duration || 0), 0);
+    const wpm = secs > 0 ? Math.round(words / (secs / 60)) : null;
+    const share = (secs + buyerSecs) > 0 ? Math.round(100 * secs / (secs + buyerSecs)) : null;
+    el("pace").innerHTML = `
+      <div class="card leak"><span class="v mono">${wpm == null ? "—" : wpm}</span><span class="k">Your words/min (derived)</span></div>
+      <div class="card leak"><span class="v mono">${share == null ? "—" : share + "% / " + (100 - share) + "%"}</span><span class="k">Talk / listen share (derived)</span></div>
+      <div class="card leak"><span class="v mono">${(t.turns || []).length}</span><span class="k">Turns</span></div>`;
+    for (const x of t.turns || []) {
+      bubble(x.who, x.text, x.who === "you" && x.onset != null
+        ? `onset ${x.onset.toFixed(1)}s · ${x.duration.toFixed(1)}s` : "");
+    }
+    if (data.has_audio) {
+      el("audio-box").innerHTML =
+        `<audio controls preload="metadata" src="/api/sessions/${KIND}/${SID}/audio"></audio>`;
+    }
+    el("report").textContent = data.report_md || "(no report.md)";
+  } catch (e) { showErr("review-err", e.message); }
+}
+load();
+</script>
+{% endblock %}

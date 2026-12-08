@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+{% block title %}Setup{% endblock %}
+{% block page %}setup{% endblock %}
+{% block content %}
+<h1>Set up the call</h1>
+<p class="sub">The buyer runs on the live LLM persona; grading and saving are the same deterministic shell as the CLI.</p>
+<div class="err" id="setup-err" hidden></div>
+
+<h2>Mode</h2>
+<div class="mode-grid">
+  <div class="card mode-card selected" id="mode-voice" data-mode="voice">
+    <h3>Live voice call</h3>
+    <p>Speak into your mic. The buyer answers with a voice; Whisper transcribes you and the grader scores the rep. 3–5 minutes.</p>
+  </div>
+  <div class="card mode-card" id="mode-text" data-mode="text">
+    <h3>Text call</h3>
+    <p>Type your lines. Same buyer, same grading, no mic needed. Good for quiet rooms and API-only testing.</p>
+  </div>
+  <div class="card mode-card disabled">
+    <h3>Drills</h3>
+    <p>Objection, STAR, narrative and reflex drills stay in the CLI for now:<br>
+    <code>python mock_call.py --objection</code></p>
+  </div>
+</div>
+
+<h2>Scenario</h2>
+<div class="card">
+  <div class="row">
+    <label class="lbl" for="brief">Brief</label>
+    <select id="brief"></select>
+    <label class="lbl" for="difficulty">Difficulty</label>
+    <select id="difficulty"></select>
+  </div>
+  <div class="row">
+    <label class="lbl" for="profile">Employer profile (your vocabulary)</label>
+    <select id="profile"></select>
+    <label class="lbl" for="provider">Buyer provider</label>
+    <select id="provider">
+      <option value="openrouter">OpenRouter</option>
+      <option value="zai">Z.AI</option>
+    </select>
+    <span class="chip" id="key-chip"></span>
+  </div>
+  <dl class="brief-preview" id="brief-preview"></dl>
+</div>
+
+<h2>Session options</h2>
+<div class="card">
+  <div class="row">
+    <label class="lbl" for="silence">Trailing silence (s)</label>
+    <input type="number" id="silence" value="10" min="0.5" max="60" step="0.5">
+    <label class="lbl" for="max-turns">Max turns</label>
+    <input type="number" id="max-turns" value="16" min="1" max="64">
+  </div>
+  <p class="sub">Voice mode arms the mic after a short calibration when you dial. Text mode needs no audio hardware.</p>
+</div>
+
+<div class="row">
+  <button class="btn" id="start">Start mock call</button>
+  <a class="btn btn-ghost" href="/">Cancel and return</a>
+</div>
+{% endblock %}
+{% block script %}
+<script>
+let MODE = "voice";
+let BRIEFS = [];
+let CFG = null;
+
+function renderBrief() {
+  const b = BRIEFS.find(x => x.id === el("brief").value);
+  if (!b) return;
+  el("brief-preview").innerHTML = `
+    <dt>Buyer</dt><dd>${esc(b.label)}</dd>
+    <dt>Their world</dt><dd>${esc(b.company_desc)}</dd>
+    <dt>External trigger (R)</dt><dd>${esc(b.external_trigger)}</dd>
+    <dt>Internal signal (I)</dt><dd>${esc(b.internal_signal)}</dd>
+    <dt>Challenge hint (Q)</dt><dd>${esc(b.challenge_hint)}</dd>
+    <dt>Play</dt><dd>${esc(b.play)}</dd>
+    <dt>Likely objections</dt><dd>${b.objections.map(o => `<span class="chip">${esc(o)}</span>`).join(" ")}</dd>`;
+}
+function renderKeyChip() {
+  const has = el("provider").value === "zai" ? CFG.has_zai_key : CFG.has_openrouter_key;
+  const chip = el("key-chip");
+  chip.textContent = has ? "API key present" : "no API key — buyer will fall back to the scripted persona";
+  chip.className = "chip " + (has ? "chip-ok" : "chip-warn");
+}
+async function init() {
+  try {
+    [CFG, BRIEFS] = await Promise.all([api("/api/config"), api("/api/briefs")])
+      .then(([c, b]) => [c, b.briefs]);
+    for (const b of BRIEFS) {
+      const o = document.createElement("option");
+      o.value = b.id; o.textContent = b.label + (b.pack === "wl" ? " · WellnessLiving" : "");
+      el("brief").appendChild(o);
+    }
+    for (const d of CFG.difficulties) {
+      const o = document.createElement("option");
+      o.value = d; o.textContent = d;
+      el("difficulty").appendChild(o);
+    }
+    for (const p of CFG.profiles) {
+      const o = document.createElement("option");
+      o.value = p.name; o.textContent = p.display;
+      if (p.name === CFG.default_profile) o.selected = true;
+      el("profile").appendChild(o);
+    }
+    el("provider").value = CFG.buyer_provider_default === "zai" ? "zai" : "openrouter";
+    el("brief").addEventListener("change", renderBrief);
+    el("provider").addEventListener("change", renderKeyChip);
+    document.querySelectorAll(".mode-card[data-mode]").forEach(card => {
+      card.addEventListener("click", () => {
+        MODE = card.dataset.mode;
+        document.querySelectorAll(".mode-card[data-mode]").forEach(c =>
+          c.classList.toggle("selected", c === card));
+      });
+    });
+    renderBrief(); renderKeyChip();
+  } catch (e) { showErr("setup-err", e.message); }
+}
+el("start").addEventListener("click", async () => {
+  el("start").disabled = true;
+  try {
+    const res = await post("/api/call", {
+      mode: MODE,
+      brief: el("brief").value,
+      difficulty: el("difficulty").value,
+      profile: el("profile").value,
+      buyer_provider: el("provider").value,
+      silence: parseFloat(el("silence").value),
+      max_turns: parseInt(el("max-turns").value, 10)
+    });
+    location.href = "/call/" + res.run_id;
+  } catch (e) {
+    showErr("setup-err", e.message);
+    el("start").disabled = false;
+  }
+});
+init();
+</script>
+{% endblock %}

@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block title %}Practice{% endblock %}
+{% block page %}home{% endblock %}
+{% block content %}
+<h1>Ready for your next call</h1>
+<p class="sub" id="home-sub">Loading progress…</p>
+<div class="err" id="home-err" hidden></div>
+<div class="row">
+  <label class="lbl" for="profile">Employer profile</label>
+  <select id="profile"></select>
+  <a class="btn" href="/setup">Start mock call</a>
+</div>
+<h2>Funnel metrics</h2>
+<div id="metrics" class="card"></div>
+<h2>Coach</h2>
+<div id="coach" class="card"></div>
+<h2>Recent sessions</h2>
+<div id="recent"></div>
+{% endblock %}
+{% block script %}
+<script>
+const METRIC_NAMES = {
+  "criteria/5": "Criteria passed (of 5)", "opener_latency_s": "Opener latency (s)",
+  "ack_rate_%": "Ack rate (%)", "filler_rate_per100": "Filler per 100 words",
+  "reflex_%": "Reflex (%)", "median_onset_s": "Median onset (s)",
+  "obj_ok_fast_%": "Objections handled fast (%)", "star_solid_%": "STAR solid (%)",
+  "narrative_airtight_%": "Narrative airtight (%)", "drill_hit_%": "Drill hit (%)",
+  "cost_fast_%": "Cost question fast (%)", "riq_pass_%": "RIQ pass (%)",
+  "hook_%": "Hook (%)", "challenge_%": "Challenge (%)", "cta_%": "CTA (%)",
+  "fallback_free_%": "Fallback-free (%)"
+};
+async function loadHome() {
+  try {
+    const cfg = await api("/api/config");
+    const sel = el("profile");
+    if (!sel.options.length) {
+      for (const p of cfg.profiles) {
+        const o = document.createElement("option");
+        o.value = p.name; o.textContent = p.display;
+        if (p.name === cfg.default_profile) o.selected = true;
+        sel.appendChild(o);
+      }
+      sel.addEventListener("change", loadHome);
+    }
+    const profile = sel.value || cfg.default_profile;
+    const [prog, sess] = await Promise.all([
+      api("/api/progress?profile=" + encodeURIComponent(profile)),
+      api("/api/sessions?limit=8")]);
+    el("home-sub").textContent =
+      prog.llm_reps + " LLM reps logged · profile " + profile;
+    el("metrics").innerHTML = prog.metrics.length ? prog.metrics.map(m => {
+      let dir = "";
+      if (m.trend === "improving") dir = m.shrink ? "bad" : "good";
+      if (m.trend === "declining") dir = m.shrink ? "good" : "bad";
+      return `<div class="metric-row">
+        <span class="m-name">${esc(METRIC_NAMES[m.key] || m.key)}</span>
+        <span class="m-now mono">${m.now}</span>
+        <span class="m-goal">goal ${m.shrink ? "&le;" : "&ge;"} ${m.goal}</span>
+        <span class="chip ${m.ok ? "chip-ok" : "chip-bad"}">${m.ok ? "on target" : "needs work"}</span>
+        <span class="m-trend ${dir}">${esc(m.trend)}</span></div>`;
+    }).join("") : `<p class="sub">No reps yet for this profile. Run a call — CLI or UI — and metrics land here.</p>`;
+    el("coach").innerHTML = prog.coach.length
+      ? "<ul class='coach'>" + prog.coach.map(c =>
+          `<li><code>${esc(c.startsWith("none") ? c : "python mock_call.py " + c)}</code></li>`).join("") + "</ul>"
+      : "<p class='sub'>Nothing to coach yet.</p>";
+    el("recent").innerHTML = sess.sessions.length ? sess.sessions.map(s => `
+      <a class="card session-card" href="/review/${esc(s.kind)}/${esc(s.session)}">
+        <span class="mono">${esc(sidDate(s.session))}</span>
+        <span class="chip">${esc(s.kind)}</span>
+        <span>${esc(s.brief)}</span>
+        <span class="chip ${s.criteria_passed >= 4 ? "chip-ok" : s.criteria_passed >= 2 ? "chip-warn" : "chip-bad"}">${s.criteria_passed}/5</span>
+        ${s.fallback ? '<span class="chip chip-warn">fallback</span>' : ""}
+      </a>`).join("") : "<p class='sub'>No sessions yet.</p>";
+  } catch (e) { showErr("home-err", e.message); }
+}
+loadHome();
+</script>
+{% endblock %}

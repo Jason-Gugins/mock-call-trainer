@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% block title %}Live call{% endblock %}
+{% block page %}call{% endblock %}
+{% block bodyattrs %}data-run="{{ run_id }}"{% endblock %}
+{% block content %}
+<div class="call-head">
+  <div>
+    <h1 id="call-title">Connecting…</h1>
+    <p class="sub" id="call-sub"></p>
+  </div>
+  <span class="timer" id="timer">00:00</span>
+  <span class="state-pill" id="state">starting</span>
+</div>
+<div class="err" id="call-err" hidden></div>
+<p class="note-line" id="hud"></p>
+<div id="notes"></div>
+<div class="done-banner" id="done-banner" hidden></div>
+<div class="transcript" id="transcript"></div>
+<div class="controls">
+  <button class="btn" id="dial" hidden>Dial</button>
+  <button class="btn" id="talk" hidden>Talk</button>
+  <button class="btn btn-danger" id="end">End call</button>
+</div>
+<form class="row" id="say-form" hidden>
+  <input type="text" id="say-input" placeholder="Type your line, press Enter" autocomplete="off" style="flex:1">
+  <button class="btn" type="submit">Send</button>
+</form>
+{% endblock %}
+{% block script %}
+<script>
+const RUN = document.body.dataset.run;
+let cursor = 0, createdTs = null, timerIv = null, pollIv = null, finished = false;
+
+const STATE_LABEL = {
+  loading_model: "Loading Whisper…", calibrating: "Calibrating mic — stay quiet",
+  waiting_dial: "Ready — press Dial", waiting_talk: "Your turn — press Talk",
+  your_turn: "Your turn — type below", recording: "Listening…",
+  transcribing: "Transcribing…", thinking: "Buyer thinking…",
+  buyer_speaking: "Buyer speaking…", ended: "Call ended"
+};
+
+function addBubble(who, text, meta) {
+  const div = document.createElement("div");
+  div.className = "bubble " + (who === "buyer" ? "bubble-buyer" : "bubble-rep");
+  div.innerHTML = `<span class="who">${esc(who === "buyer" ? "Buyer" : "You")}</span>${esc(text)}` +
+    (meta ? `<span class="meta mono">${esc(meta)}</span>` : "");
+  el("transcript").appendChild(div);
+  div.scrollIntoView({ block: "nearest" });
+}
+function setState(s) {
+  const pill = el("state");
+  pill.textContent = STATE_LABEL[s] || s;
+  pill.classList.toggle("you", s === "waiting_talk" || s === "recording");
+  el("dial").hidden = s !== "waiting_dial";
+  el("talk").hidden = s !== "waiting_talk";
+  el("say-form").hidden = !(document.body.dataset.mode === "text" &&
+    ["your_turn", "thinking", "buyer_speaking"].includes(s));
+  if (s === "your_turn") el("say-input").focus();
+}
+function finish(data) {
+  finished = true;
+  clearInterval(timerIv); clearInterval(pollIv);
+  el("dial").hidden = true; el("talk").hidden = true;
+  el("say-form").hidden = true; el("end").disabled = true;
+  const banner = el("done-banner");
+  banner.hidden = false;
+  if (data.session_id) {
+    banner.innerHTML = `Call saved · ${esc(data.session_id)}<br>` +
+      `<a class="btn" href="/review/llm/${esc(data.session_id)}">Open scorecard</a>`;
+  } else {
+    banner.textContent = "Call ended before it was saved" +
+      (data.error ? " — " + data.error : " (nothing to grade).");
+  }
+}
+async function poll() {
+  let data;
+  try { data = await api(`/api/call/${RUN}/events?after=${cursor}`); }
+  catch (e) { showErr("call-err", e.message); clearInterval(pollIv); return; }
+  document.body.dataset.mode = data.mode;
+  if (createdTs === null) {
+    createdTs = data.created_ts;
+    el("call-title").textContent = data.persona + " · " + data.brief;
+    el("call-sub").textContent = data.difficulty + " · " + data.mode + " mode";
+    timerIv = setInterval(() => { el("timer").textContent = fmtClock(createdTs); }, 1000);
+  }
+  for (const ev of data.events) {
+    cursor = ev.seq + 1;
+    if (ev.kind === "buyer") addBubble("buyer", ev.text);
+    else if (ev.kind === "rep") addBubble("you", ev.text,
+      `onset ${ev.onset == null ? "—" : ev.onset.toFixed(1) + "s"} · ${ev.duration.toFixed(1)}s` +
+      (ev.gaps && ev.gaps.length ? ` · pauses ${ev.gaps.map(g => g.toFixed(1)).join(", ")}s` : ""));
+    else if (ev.kind === "hud") el("hud").textContent =
+      `turn ${ev.turn}/${ev.max_turns} · questions ${ev.questions} · warmth ${ev.warmth}`;
+    else if (ev.kind === "note") {
+      const p = document.createElement("p");
+      p.className = "note-line"; p.textContent = ev.text;
+      el("notes").appendChild(p);
+    } else if (ev.kind === "state") setState(ev.state);
+    else if (ev.kind === "error") showErr("call-err", ev.message);
+  }
+  setState(data.state);
+  if (data.done && !finished) finish(data);
+}
+el("dial").addEventListener("click", () => post(`/api/call/${RUN}/dial`).catch(e => showErr("call-err", e.message)));
+el("talk").addEventListener("click", () => post(`/api/call/${RUN}/talk`).catch(e => showErr("call-err", e.message)));
+el("end").addEventListener("click", () => post(`/api/call/${RUN}/stop`).catch(e => showErr("call-err", e.message)));
+el("say-form").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const text = el("say-input").value.trim();
+  if (!text) return;
+  el("say-input").value = "";
+  try { await post(`/api/call/${RUN}/say`, { text }); }
+  catch (e) { showErr("call-err", e.message); }
+});
+pollIv = setInterval(poll, 700);
+poll();
+</script>
+{% endblock %}

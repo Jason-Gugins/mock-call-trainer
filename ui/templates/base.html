@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Dialtone{% endblock %} · Mock call trainer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fragment+Mono&family=Instrument+Sans:wght@400;500;600&family=Manrope:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/dialtone.css">
+</head>
+<body data-page="{% block page %}{% endblock %}" {% block bodyattrs %}{% endblock %}>
+<nav class="rail">
+  <div class="brand">Dialtone</div>
+  <div class="brand-sub">Mock call trainer</div>
+  <a href="/" data-nav="home">Practice</a>
+  <a href="/setup" data-nav="setup">Setup</a>
+  <a href="/reviews" data-nav="reviews">Reviews</a>
+  <div class="rail-foot">CLI stays canonical.<br>Every session saves to sessions/.</div>
+</nav>
+<main><div class="wrap">
+{% block content %}{% endblock %}
+</div></main>
+<script src="/static/app.js"></script>
+{% block script %}{% endblock %}
+</body>
+</html>
