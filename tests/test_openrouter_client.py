@@ -58,11 +58,12 @@ class ChatTests(unittest.TestCase):
         self.assertEqual(len(t.calls), 3)
 
     def test_exhausted_retries_raises(self):
-        t = _FakeTransport([TimeoutError("x")] * 3)
-        with mock.patch.dict(os.environ, {"OPENROUTER_API_KEY": "sk-test"}):
+        t = _FakeTransport([TimeoutError("x")] * (OR.CHAT_RETRIES + 1))
+        with mock.patch.dict(os.environ, {"OPENROUTER_API_KEY": "***"}):
             with mock.patch.object(OR, "_sleep", lambda s: None):
                 with self.assertRaises(OR.OpenRouterError):
                     OR.chat([{"role": "user", "content": "hi"}], transport=t)
+        self.assertEqual(len(t.calls), OR.CHAT_RETRIES + 1)
 
     def test_null_content_is_an_api_failure(self):
         t = _FakeTransport([{"choices": [{"message": {"content": None}}]}])

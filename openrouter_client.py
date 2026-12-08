@@ -27,6 +27,20 @@ class OpenRouterError(Exception):
     pass
 
 
+class OpenRouterTransient(OpenRouterError):
+    """A retryable transport failure: network unreachable, timeout, or a
+    retryable HTTP status. Permanent failures (bad key, 401/403/404, empty or
+    malformed content) stay plain OpenRouterError and are never retried.
+    Subclasses OpenRouterError so every existing `except OpenRouterError`
+    caller keeps working unchanged."""
+
+
+# 408 request timeout, 425 too early, 429 rate limit, 5xx server side.
+_RETRYABLE_HTTP = {408, 425, 429, 500, 502, 503, 504}
+
+CHAT_RETRIES = 3         # chat: 1 try + 3 retries (TTS/models keep retries=2)
+
+
 from dotenvlite import load as _load_dotenv   # shared stdlib .env loader
 
 _load_dotenv()
@@ -53,10 +67,13 @@ def _default_transport(path: str, payload: Dict, timeout: float = 60.0,
         with urllib.request.urlopen(req, timeout=timeout) as r:
             return r.read()
     except urllib.error.HTTPError as e:
+        # HTTPError subclasses URLError, so this clause MUST stay first.
         detail = e.read().decode("utf-8", "replace")[:300]
-        raise OpenRouterError(f"OpenRouter {e.code}: {detail}") from e
+        cls = (OpenRouterTransient if e.code in _RETRYABLE_HTTP
+               else OpenRouterError)
+        raise cls(f"OpenRouter {e.code}: {detail}") from e
     except (urllib.error.URLError, TimeoutError, OSError) as e:
-        raise OpenRouterError(f"OpenRouter unreachable: {e}") from e
+        raise OpenRouterTransient(f"OpenRouter unreachable: {e}") from e
 
 
 def _request(path, payload, transport=None, retries=2, parse_json=True,
@@ -78,9 +95,11 @@ def _request(path, payload, transport=None, retries=2, parse_json=True,
             if parse_json and isinstance(raw, (bytes, bytearray, str)):
                 return json.loads(raw)
             return raw
-        except OpenRouterError:
-            raise                          # config errors: don't retry
-        except Exception as e:             # noqa: BLE001  transient -> backoff
+        except Exception as e:             # noqa: BLE001
+            # Permanent API errors (auth, response shape) must not be retried;
+            # transient transport failures and raw injected exceptions must be.
+            if isinstance(e, OpenRouterError) and not isinstance(e, OpenRouterTransient):
+                raise
             last = e
             if attempt < retries:
                 _sleep(0.8 * (attempt + 1))
@@ -164,7 +183,8 @@ def chat(messages: List[Dict], model: Optional[str] = None, transport=None,
                # a reasoning-mode reply can burn a 120-token budget on hidden
                # reasoning and come back empty; the buyer must answer fast
                "reasoning": {"exclude": True, "effort": "minimal"}}
-    data = _request("/chat/completions", payload, transport=transport)
+    data = _request("/chat/completions", payload, transport=transport,
+                    retries=CHAT_RETRIES)
     return _chat_content(data)
 
 
