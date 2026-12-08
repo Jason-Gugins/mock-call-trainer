@@ -1,5 +1,5 @@
 """Pax8 RIQ drill pack: qualify.py pull banks/addendum, schema extensions,
-and P1-P8 briefs."""
+and P1-P10 briefs."""
 from __future__ import annotations
 
 import argparse
@@ -419,6 +419,162 @@ class P8RegulatedVerticalTests(unittest.TestCase):
         self.assertEqual(self.p8.evidence[0], Q.PAX8_PROOFS["P8"])
 
 
+class P9VerticalSpecialistTests(unittest.TestCase):
+    def setUp(self):
+        self.p9 = B.get_brief("P9")
+
+    def test_identity_and_pack_fields(self):
+        self.assertEqual(self.p9.pack, "pax8")
+        self.assertEqual(self.p9.caller_company, "Pax8")
+        self.assertEqual(self.p9.persona, "Victor")
+        self.assertIn("law firms", self.p9.title.lower())
+        self.assertEqual(self.p9.pickup, "Go.")
+        self.assertEqual(self.p9.pull, "M,I")
+        self.assertEqual(
+            self.p9.challenge_hint,
+            "How are you tracking margins across your AWS clients today?",
+        )
+        for pat in self.p9.riq_terms["R"] + self.p9.riq_terms["I"]:
+            re.compile(pat)
+
+    def test_meddic_facts_populated(self):
+        self.assertIsInstance(self.p9.meddic, B.MeddicFacts)
+        self.assertIn("Ten, fifteen", self.p9.meddic.metrics)
+        self.assertIn("hours", self.p9.meddic.metrics.lower())
+        self.assertIn("Spreadsheets. Painfully", self.p9.meddic.pain_echo)
+
+    def test_scenario_verbatim(self):
+        self.assertEqual(len(self.p9.scenarios), 1)
+        s = self.p9.scenarios[0]
+        self.assertEqual(s.id, "P9-S9")
+        self.assertEqual(s.position, "after_opener")
+        self.assertEqual(s.setup, "Right after the opener.")
+        self.assertEqual(s.objection, "Spreadsheets. Painfully.")
+        self.assertEqual(s.evidence, Q.PAX8_PROOFS["P9"])
+        self.assertIn("Innovative Computing Systems", s.evidence)
+        self.assertIn("law firms", s.evidence)
+        self.assertIn("AWS", s.evidence)
+        self.assertIn("automated billing", s.evidence)
+        self.assertIn("fifteen percent annual growth", s.evidence)
+        self.assertEqual(s.source, "Pax8 RIQ Master Framework Script 9")
+
+    def test_brief_evidence_is_ics_close_proof(self):
+        self.assertEqual(len(self.p9.evidence), 1)
+        self.assertEqual(self.p9.evidence[0], Q.PAX8_PROOFS["P9"])
+
+
+class P10TheGauntletTests(unittest.TestCase):
+    def setUp(self):
+        self.p10 = B.get_brief("P10")
+
+    def test_identity_and_pack_fields(self):
+        self.assertEqual(self.p10.pack, "pax8")
+        self.assertEqual(self.p10.caller_company, "Pax8")
+        self.assertEqual(self.p10.persona, "Ben")
+        self.assertIn("fifteen-person", self.p10.title.lower())
+        self.assertEqual(
+            self.p10.pickup,
+            "Is this a sales call? Because I don't take them.",
+        )
+        self.assertEqual(self.p10.pull, "M,DC,DP")
+        self.assertIn(
+            "what the ai wave is doing to msps your size",
+            self.p10.challenge_hint.lower(),
+        )
+        for pat in self.p10.riq_terms["R"] + self.p10.riq_terms["I"]:
+            re.compile(pat)
+
+    def test_meddic_facts_populated(self):
+        self.assertIsInstance(self.p10.meddic, B.MeddicFacts)
+        self.assertIn("Forty, more or less. All small", self.p10.meddic.metrics)
+        self.assertEqual(
+            self.p10.meddic.decision_criteria,
+            "A day of admin... The admin. Just the admin.",
+        )
+        self.assertIn("Next Tuesday, maybe", self.p10.meddic.decision_process)
+
+    def test_five_chained_scenarios_in_order_with_empty_evidence(self):
+        self.assertEqual(len(self.p10.scenarios), 5)
+        expected = [
+            (
+                "P10-G1",
+                "after_opener",
+                "Is this a sales call? Because I don't take them.",
+            ),
+            (
+                "P10-G2",
+                "after_hook",
+                "We buy direct from Microsoft, we don't need a marketplace.",
+            ),
+            (
+                "P10-G3",
+                "mid_call",
+                "And look, we're slammed as it is. We're too small to add a "
+                "whole marketplace right now.",
+            ),
+            (
+                "P10-G4",
+                "mid_call",
+                "And I've got no time this week anyway, so.",
+            ),
+            (
+                "P10-G5",
+                "any_point",
+                "Next Tuesday, maybe. Just email me something.",
+            ),
+        ]
+        expected_setup = (
+            "Right after the opener, and five objections come in a row, "
+            "every first reply an acknowledgement plus one question."
+        )
+        for scen, (exp_id, exp_pos, exp_obj) in zip(self.p10.scenarios, expected):
+            with self.subTest(scenario=exp_id):
+                self.assertEqual(scen.id, exp_id)
+                self.assertEqual(scen.position, exp_pos)
+                self.assertEqual(scen.setup, expected_setup)
+                self.assertEqual(scen.objection, exp_obj)
+                # The pack: "Proof. None spoken, correctly, the email carries it."
+                self.assertEqual(scen.evidence, "")
+                self.assertEqual(
+                    scen.source, "Pax8 RIQ Master Framework Script 10",
+                )
+        # Review-corrected: "The admin. Just the admin." lives in MeddicFacts,
+        # NOT as a chained objection.
+        for scen in self.p10.scenarios:
+            self.assertNotIn("The admin. Just the admin.", scen.objection)
+
+    def test_brief_evidence_empty_email_carries_it(self):
+        self.assertEqual(self.p10.evidence, [])
+
+
+class Pax8BankWideTests(unittest.TestCase):
+    def test_all_ten_p_briefs_riq_terms_compile_and_pulls_are_meddic(self):
+        expected_ids = [f"P{i}" for i in range(1, 11)]
+        pax8_briefs = [b for b in B.BRIEFS if b.pack == "pax8"]
+        self.assertEqual([b.id for b in pax8_briefs], expected_ids)
+
+        meddic_letters = set(Q.LETTER_ORDER)
+        self.assertEqual(meddic_letters, {"M", "E", "DC", "DP", "I", "C"})
+
+        for bid in expected_ids:
+            with self.subTest(brief=bid):
+                b = B.get_brief(bid)
+                self.assertEqual(b.pack, "pax8")
+                self.assertEqual(b.caller_company, "Pax8")
+                self.assertIsInstance(b.meddic, B.MeddicFacts)
+                self.assertIn("R", b.riq_terms)
+                self.assertIn("I", b.riq_terms)
+                self.assertTrue(b.riq_terms["R"])
+                self.assertTrue(b.riq_terms["I"])
+                for pat in b.riq_terms["R"] + b.riq_terms["I"]:
+                    re.compile(pat)
+                letters = [tok.strip() for tok in b.pull.split(",") if tok.strip()]
+                self.assertTrue(letters, f"{bid}.pull empty")
+                self.assertEqual(len(letters), len(set(letters)), f"{bid}.pull duplicates")
+                for letter in letters:
+                    self.assertIn(letter, meddic_letters, f"{bid}: invalid letter {letter!r}")
+
+
 class QualifyConstantsAndBanksTests(unittest.TestCase):
     def test_pax8_facts_complete(self):
         required = (
@@ -652,6 +808,39 @@ class NumberNormalizationAndPullCapturedTests(unittest.TestCase):
         self.assertIn("four-hundred-user", note)
         self.assertIn("turn down", note)
 
+    def test_pull_captured_script9_vertical_specialist(self):
+        p9 = B.get_brief("P9")
+        turns = [
+            _turn(1, "Go.",
+                  "How are you tracking margins across your AWS clients today?"),
+            _turn(2, "Spreadsheets. Painfully.",
+                  "Spreadsheets, painfully. How many hours does that cost you "
+                  "a month?"),
+        ]
+        letters, note = Q.pull_captured(p9, turns, "Ten, fifteen.")
+        self.assertEqual(letters, ["M", "I"])
+        self.assertIn("Ten, fifteen.", note)
+        self.assertIn("Spreadsheets. Painfully.", note)
+
+    def test_pull_captured_script10_gauntlet(self):
+        p10 = B.get_brief("P10")
+        turns = [
+            _turn(1, "We buy direct from Microsoft, we don't need a marketplace.",
+                  "Fair enough, that's a real position. How many clients are "
+                  "you managing through that direct setup?"),
+            _turn(2, "Forty, more or less. All small.",
+                  "You're right, I caught you mid-thing. When would be a better "
+                  "time to call you back for five minutes?"),
+            _turn(3, "Next Tuesday, maybe. Just email me something.",
+                  "Happy to. So it isn't a brochure, what's the one thing "
+                  "worth covering, the admin side or the AI piece?"),
+        ]
+        letters, note = Q.pull_captured(p10, turns, "The admin. Just the admin.")
+        self.assertEqual(letters, ["M", "DC", "DP"])
+        self.assertIn("Forty, more or less. All small.", note)
+        self.assertIn("The admin. Just the admin.", note)
+        self.assertIn("Next Tuesday, maybe", note)
+
 
 class Pax8AddendumAndPrimerTests(unittest.TestCase):
     def test_pax8_addendum_content_for_p1(self):
@@ -677,7 +866,7 @@ class Pax8AddendumAndPrimerTests(unittest.TestCase):
         self.assertEqual(Q.pax8_addendum(B.get_brief("A1")), "")
 
     def test_whisper_primer_for_pax8_briefs(self):
-        for bid in ("P1", "P2", "P3", "P4", "P5", "P6", "P7", "P8"):
+        for bid in tuple(f"P{i}" for i in range(1, 11)):
             with self.subTest(brief=bid):
                 primer = B.whisper_primer_for(B.get_brief(bid))
                 for term in ("MSP", "CSP", "Pax8", "Ingram", "PSA", "seats",

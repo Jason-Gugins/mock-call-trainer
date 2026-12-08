@@ -1422,6 +1422,187 @@ BRIEFS: List[RiqBrief] = [
         ),
         pull="DP,I",
     ),
+    RiqBrief(
+        id="P9",
+        persona="Victor",
+        title="Owner of a seven-person MSP serving law firms, AWS and Microsoft",
+        company_desc=("a seven-person MSP serving law firms, carrying AWS and "
+                      "Microsoft side by side, doing cloud infrastructure work "
+                      "for legal clients while tracking per-client margins "
+                      "manually in spreadsheets"),
+        external_trigger=("Vertical MSPs carry AWS and Microsoft side by side, "
+                          "and tracking the margin on every client manually is "
+                          "where the money leaks"),
+        internal_signal=("Their site lists legal clients and cloud "
+                         "infrastructure work"),
+        challenge_hint=("How are you tracking margins across your AWS clients "
+                        "today?"),
+        status_quo=("Spreadsheets. Painfully. Costs ten, fifteen hours a month "
+                    "tracking margins across AWS and Microsoft clients "
+                    "manually."),
+        pains=[
+            "tracking margins across AWS clients manually in spreadsheets — painfully",
+            "spending ten to fifteen hours a month on margin math",
+            "carrying AWS and Microsoft side by side for law firms where manual tracking leaks money",
+        ],
+        objections=[
+            "Spreadsheets. Painfully.",
+            "We service law firms, everything is custom.",
+            "Ten, fifteen hours a month, yeah, it's a headache.",
+            "We're fine where we are, thanks.",
+        ],
+        pickup="Go.",
+        play="Vertical Specialist / The Margin-Tracking Play",
+        riq_terms={
+            "R": [r"\baws\b", r"\bmicrosoft\b", r"\bside by side\b",
+                  r"\bmargin\w*\b", r"\bleaks?\b"],
+            "I": [r"\blaw firms?\b|\blegal\b",
+                  r"\bseven-?person\b|\b7-?person\b",
+                  r"\bcloud infrastructure\b", r"\bspreadsheets?\b",
+                  r"\bten,?\s*(?:to\s*)?fifteen\b|\b10\s*(?:to|-)\s*15\b"],
+        },
+        source="Pax8 RIQ Master Framework Script 9",
+        pack="pax8",
+        evidence=[
+            "Innovative Computing Systems serves law firms like your clients, "
+            "they moved all of their cloud infrastructure clients onto Pax8 "
+            "when AWS hit our marketplace, automated billing replaced the "
+            "spreadsheets, and they've reported fifteen percent annual growth "
+            "since.",
+        ],
+        scenarios=[
+            ObjectionScenario(
+                id="P9-S9",
+                position="after_opener",
+                setup="Right after the opener.",
+                objection="Spreadsheets. Painfully.",
+                evidence=("Innovative Computing Systems serves law firms like "
+                          "your clients, they moved all of their cloud "
+                          "infrastructure clients onto Pax8 when AWS hit our "
+                          "marketplace, automated billing replaced the "
+                          "spreadsheets, and they've reported fifteen percent "
+                          "annual growth since."),
+                source="Pax8 RIQ Master Framework Script 9",
+            ),
+        ],
+        caller_company="Pax8",
+        meddic=MeddicFacts(
+            metrics="Ten, fifteen hours a month.",
+            pain_echo="Spreadsheets. Painfully.",
+        ),
+        pull="M,I",
+    ),
+    RiqBrief(
+        id="P10",
+        persona="Ben",
+        title="Owner of a fifteen-person MSP, five objections chained",
+        company_desc=("a fifteen-person MSP with forty small business clients, "
+                      "buying direct from Microsoft with no cloud marketplace, "
+                      "run by an owner who is sick of distributors and sick of "
+                      "cold calls"),
+        external_trigger=("The AI wave landing on small MSPs whether they are "
+                          "ready or not — what the AI wave is doing to MSPs "
+                          "your size, with vendors pushing Copilot straight at "
+                          "clients"),
+        internal_signal=("Fifteen people, a real book of clients, no cloud "
+                         "marketplace"),
+        challenge_hint=("Short AI lead-in first ('what the AI wave is doing to "
+                        "MSPs your size'), then after the first objection "
+                        "clears: When a client asks you what Copilot actually "
+                        "does for them, what do you say?"),
+        status_quo=("Is this a sales call? Because I don't take them. We buy "
+                    "direct from Microsoft, we don't need a marketplace — "
+                    "forty, more or less, all small. We're slammed as it is, "
+                    "too small to add a whole marketplace right now. A day of "
+                    "admin, and that's not happening. Next Tuesday, maybe. "
+                    "The admin. Just the admin."),
+        pains=[
+            "a day of admin every month managing forty small clients direct",
+            "slammed all week with no time to add a whole marketplace right now",
+            "the AI wave and Copilot landing on forty small clients with no marketplace behind them",
+        ],
+        objections=[
+            "Is this a sales call? Because I don't take them.",
+            "We buy direct from Microsoft, we don't need a marketplace.",
+            "And look, we're slammed as it is. We're too small to add a whole "
+            "marketplace right now.",
+            "And I've got no time this week anyway, so.",
+            "Next Tuesday, maybe. Just email me something.",
+        ],
+        pickup="Is this a sales call? Because I don't take them.",
+        play="The Gauntlet / Five Objections Chained",
+        riq_terms={
+            "R": [r"\bai\b", r"\bcopilot\b", r"\bwave\b", r"\bdirect\b",
+                  r"\bmsps? your size\b|\badmin\b"],
+            "I": [r"\bfifteen-?person\b|\b15-?person\b|\bfifteen people\b",
+                  r"\bforty\b|\b40\b", r"\bmarketplace\b",
+                  r"\ba day of admin\b|\badmin\b", r"\bnext tuesday\b"],
+        },
+        source="Pax8 RIQ Master Framework Script 10",
+        pack="pax8",
+        scenarios=[
+            ObjectionScenario(
+                id="P10-G1",
+                position="after_opener",
+                setup=("Right after the opener, and five objections come in a "
+                       "row, every first reply an acknowledgement plus one "
+                       "question."),
+                objection="Is this a sales call? Because I don't take them.",
+                evidence="",      # Proof: none spoken, the email carries it
+                source="Pax8 RIQ Master Framework Script 10",
+            ),
+            ObjectionScenario(
+                id="P10-G2",
+                position="after_hook",
+                setup=("Right after the opener, and five objections come in a "
+                       "row, every first reply an acknowledgement plus one "
+                       "question."),
+                objection=("We buy direct from Microsoft, we don't need a "
+                           "marketplace."),
+                evidence="",      # Proof: none spoken, the email carries it
+                source="Pax8 RIQ Master Framework Script 10",
+            ),
+            ObjectionScenario(
+                id="P10-G3",
+                position="mid_call",
+                setup=("Right after the opener, and five objections come in a "
+                       "row, every first reply an acknowledgement plus one "
+                       "question."),
+                objection=("And look, we're slammed as it is. We're too small "
+                           "to add a whole marketplace right now."),
+                evidence="",      # Proof: none spoken, the email carries it
+                source="Pax8 RIQ Master Framework Script 10",
+            ),
+            ObjectionScenario(
+                id="P10-G4",
+                position="mid_call",
+                setup=("Right after the opener, and five objections come in a "
+                       "row, every first reply an acknowledgement plus one "
+                       "question."),
+                objection="And I've got no time this week anyway, so.",
+                evidence="",      # Proof: none spoken, the email carries it
+                source="Pax8 RIQ Master Framework Script 10",
+            ),
+            ObjectionScenario(
+                id="P10-G5",
+                position="any_point",
+                setup=("Right after the opener, and five objections come in a "
+                       "row, every first reply an acknowledgement plus one "
+                       "question."),
+                objection="Next Tuesday, maybe. Just email me something.",
+                evidence="",      # Proof: none spoken, the email carries it
+                source="Pax8 RIQ Master Framework Script 10",
+            ),
+        ],
+        caller_company="Pax8",
+        meddic=MeddicFacts(
+            metrics="Forty, more or less. All small.",
+            decision_criteria="A day of admin... The admin. Just the admin.",
+            decision_process="Next Tuesday, maybe.",
+            pain_echo="a day of admin; slammed",
+        ),
+        pull="M,DC,DP",
+    ),
 ]
 
 
