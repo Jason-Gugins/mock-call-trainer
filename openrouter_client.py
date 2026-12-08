@@ -138,7 +138,7 @@ def chat_zai(messages: List[Dict], model: Optional[str] = None, transport=None,
     _last_auth = f"Bearer {key}"
     headers = {"Authorization": _last_auth, "Content-Type": "application/json"}
     last: Optional[Exception] = None
-    for attempt in range(3):
+    for attempt in range(CHAT_RETRIES + 1):
         try:
             if transport is not None:
                 raw = transport("/chat/completions", payload)
@@ -152,13 +152,22 @@ def chat_zai(messages: List[Dict], model: Optional[str] = None, transport=None,
             data = json.loads(raw) if isinstance(raw, (bytes, bytearray, str)) \
                 else raw
             return _chat_content(data)
-        except OpenRouterError:
-            raise
-        except Exception as e:                     # noqa: BLE001  transient
+        except urllib.error.HTTPError as e:
+            # HTTPError subclasses URLError: this clause MUST stay first.
+            detail = e.read().decode("utf-8", "replace")[:300]
+            if e.code not in _RETRYABLE_HTTP:
+                raise OpenRouterError(f"Z.ai {e.code}: {detail}") from e
+            last = OpenRouterTransient(f"Z.ai {e.code}: {detail}")
+        except (urllib.error.URLError, TimeoutError, OSError) as e:
+            last = OpenRouterTransient(f"Z.ai unreachable: {e}")
+        except Exception as e:                     # noqa: BLE001
+            if isinstance(e, OpenRouterError) and not isinstance(e, OpenRouterTransient):
+                raise                              # deterministic shape: no retry
             last = e
-            if attempt < 2:
-                _sleep(0.8 * (attempt + 1))
-    raise OpenRouterError(f"Z.ai chat failed after 3 attempts: {last}")
+        if attempt < CHAT_RETRIES:
+            _sleep(0.8 * (attempt + 1))
+    raise OpenRouterError(f"Z.ai chat failed after {CHAT_RETRIES + 1} "
+                          f"attempts: {last}")
 
 
 def _chat_content(data) -> str:

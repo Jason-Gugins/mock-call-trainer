@@ -213,6 +213,56 @@ class ZaiChatTests(unittest.TestCase):
                             transport=_FakeTransport([]))
         self.assertIn("ZAI_API_KEY", str(ctx.exception))
 
+    def test_zai_network_unreachable_is_retried(self):
+        import urllib.error
+        import urllib.request
+        attempts = []
+        ok = {"choices": [{"message": {"content": "back"}}]}
+
+        def fake_urlopen(req, timeout=None):
+            attempts.append(1)
+            if len(attempts) < 3:
+                raise urllib.error.URLError("unreachable")
+
+            class _Resp:
+                def __enter__(self): return self
+                def __exit__(self, *a): return False
+                def read(self): return json.dumps(ok).encode("utf-8")
+            return _Resp()
+
+        with mock.patch.dict(os.environ, {"ZAI_API_KEY": "***"}):
+            with mock.patch.object(urllib.request, "urlopen", fake_urlopen):
+                with mock.patch.object(OR, "_sleep", lambda s: None):
+                    out = OR.chat_zai([{"role": "user", "content": "hi"}])
+        self.assertEqual(out, "back")
+        self.assertEqual(len(attempts), 3)
+
+    def test_zai_uses_the_shared_chat_budget(self):
+        t = _FakeTransport([TimeoutError("x")] * (OR.CHAT_RETRIES + 1))
+        with mock.patch.dict(os.environ, {"ZAI_API_KEY": "***"}):
+            with mock.patch.object(OR, "_sleep", lambda s: None):
+                with self.assertRaises(OR.OpenRouterError) as ctx:
+                    OR.chat_zai([{"role": "user", "content": "hi"}], transport=t)
+        self.assertEqual(len(t.calls), OR.CHAT_RETRIES + 1)
+        self.assertIn("4 attempts", str(ctx.exception))
+
+    def test_zai_http_401_is_not_retried(self):
+        # A bad Z.ai key is permanent too: one attempt, not four.
+        import urllib.error
+        import urllib.request
+        attempts = []
+
+        def fake_urlopen(req, timeout=None):
+            attempts.append(1)
+            raise urllib.error.HTTPError("http://x", 401, "Unauthorized", {}, None)
+
+        with mock.patch.dict(os.environ, {"ZAI_API_KEY": "***"}):
+            with mock.patch.object(urllib.request, "urlopen", fake_urlopen):
+                with mock.patch.object(OR, "_sleep", lambda s: None):
+                    with self.assertRaises(OR.OpenRouterError):
+                        OR.chat_zai([{"role": "user", "content": "hi"}])
+        self.assertEqual(len(attempts), 1)
+
     def test_zai_null_content_fails_fast_without_retries(self):
         t = _FakeTransport([{"choices": [{"message": {"content": None}}]}])
         with mock.patch.dict(os.environ, {"ZAI_API_KEY": "zai-key"}):
