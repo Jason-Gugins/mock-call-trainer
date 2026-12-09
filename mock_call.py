@@ -614,6 +614,15 @@ def list_devices() -> None:
     print(f"\nCurrent default: {sd.query_devices(kind='input')['name']}")
 
 
+def pick_brief(seed, pack=None):
+    """Seeded default brief. pack=None keeps the historical all-briefs pool."""
+    import riq_briefs
+    pool = ([b.id for b in riq_briefs.BRIEFS] if pack is None else
+            [b.id for b in riq_briefs.briefs_for_pack(
+                riq_briefs.resolve_pack(pack))])
+    return random.Random(seed).choice(pool)
+
+
 def main() -> None:
     # .env must be live BEFORE the parser is built: argparse freezes defaults
     # (--buyer-provider, etc.) when add_argument runs, and the values live in
@@ -682,9 +691,13 @@ def main() -> None:
     p.add_argument("--llm", action="store_true",
                    help="LLM buyer mode: OpenRouter brain + RIQ briefs (needs OPENROUTER_API_KEY)")
     p.add_argument("--brief", default=None,
-                   help="RIQ brief id (A1..F2); default: seeded pick")
+                   help="RIQ brief id (A1..F2, W1..W6, P1..P10); default: seeded pick")
     p.add_argument("--list-briefs", action="store_true",
                    help="list RIQ persona briefs and exit")
+    p.add_argument("--pack", default=None, choices=["av", "wl", "pax8"],
+                   help="employer pack: scope --list-briefs and the --llm default "
+                        "brief pick (av=AudienceView A1..F2, wl=WellnessLiving "
+                        "W1..W6, pax8=P1..P10)")
     p.add_argument("--max-turns", type=int, default=16,
                    help="LLM mode: maximum buyer replies per call (default 16)")
     p.add_argument("--llm-model", default=None,
@@ -705,9 +718,27 @@ def main() -> None:
                         "keypress")
     args = p.parse_args()
 
+    # --pack applies ONLY to --list-briefs and the plain --llm pick. --grid
+    # (:726) and --objection --llm (:737) dispatch EARLIER and pick their own
+    # briefs (a seeded shuffle of all 28, and a fixed A1, respectively), so a
+    # --pack there would be silently ignored -> reject it here, up front.
+    if args.pack is not None and not (
+            args.list_briefs
+            or (args.llm and not args.grid and not args.objection)):
+        print("  --pack scopes --list-briefs and the plain --llm brief pick; "
+              "use it with one of those (not --grid/--objection).")
+        sys.exit(2)
+
     if args.list_briefs:
         import riq_briefs
-        for b in riq_briefs.BRIEFS:
+        if args.pack is None:
+            for b in riq_briefs.BRIEFS:
+                print(f"  {b.id}  {b.label}")
+            return
+        pack = riq_briefs.resolve_pack(args.pack)
+        briefs = riq_briefs.briefs_for_pack(pack)
+        print(f"{riq_briefs.pack_label(pack)} ({len(briefs)} briefs)")
+        for b in briefs:
             print(f"  {b.id}  {b.label}")
         return
     if args.llm_check:
@@ -752,9 +783,16 @@ def main() -> None:
     if args.llm:
         import llm_call
         import riq_briefs
+        if args.pack is not None and args.brief:
+            pack = riq_briefs.resolve_pack(args.pack)
+            packs = {b.id: b.pack for b in riq_briefs.BRIEFS}
+            # unknown ids fall through to the existing KeyError handler below
+            if args.brief in packs and packs[args.brief] != pack:
+                print(f"  --brief {args.brief} is not in the "
+                      f"{riq_briefs.pack_label(pack)} pack (--pack {args.pack}).")
+                sys.exit(2)
         if not args.brief:
-            args.brief = random.Random(args.seed).choice(
-                [b.id for b in riq_briefs.BRIEFS])
+            args.brief = pick_brief(args.seed, args.pack)
         try:
             llm_call.run_llm_call(args)
         except KeyboardInterrupt:

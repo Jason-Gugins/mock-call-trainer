@@ -541,6 +541,7 @@ the per-session view by session id).
 | `--llm` | LLM buyer mode: an OpenRouter-model prospect + RIQ briefs (needs `OPENROUTER_API_KEY`). |
 | `--brief` | LLM mode: persona brief id (A1..F2, W1..W6, or P1..P10); default is a seeded pick. `--list-briefs` shows all. |
 | `--list-briefs` | LLM mode: list all 28 persona briefs (12 AudienceView + 6 WellnessLiving + 10 Pax8) and exit. |
+| `--pack {av,wl,pax8}` | Employer pack: scope `--list-briefs` and the `--llm` default brief pick (`av`=AudienceView A1..F2, `wl`=W1..W6, `pax8`=P1..P10). Rejected with `--grid`/`--objection`. |
 | `--max-turns` | LLM mode: maximum buyer replies per call (default 16). |
 | `--llm-model` | LLM mode: OpenRouter chat model override (default `$OPENROUTER_MODEL`). |
 | `--llm-check` | LLM mode: verify the API key and that the configured chat/TTS models exist, then exit. |
