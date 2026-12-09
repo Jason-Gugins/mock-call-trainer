@@ -59,5 +59,50 @@ class BriefBankTests(unittest.TestCase):
         self.assertIn("F2", listing)
 
 
+class EmployerPackTests(unittest.TestCase):
+    """The employer axis: packs group briefs; profiles.py is the rep axis."""
+
+    def test_list_packs_order(self):
+        self.assertEqual(B.list_packs(), ["", "wl", "pax8"])
+
+    def test_pack_labels(self):
+        self.assertEqual(B.pack_label(""), "AudienceView")
+        self.assertEqual(B.pack_label("wl"), "WellnessLiving")
+        self.assertEqual(B.pack_label("pax8"), "Pax8")
+        # W1 still carries the AudienceView caller_company default: the label
+        # must come from the pack registry, never from brief.caller_company.
+        self.assertEqual(B.get_brief("W1").caller_company, "AudienceView")
+        self.assertEqual(B.pack_label(B.get_brief("W1").pack), "WellnessLiving")
+
+    def test_pax8_pack_is_p1_to_p10(self):
+        self.assertEqual([b.id for b in B.briefs_for_pack("pax8")],
+                         [f"P{i}" for i in range(1, 11)])
+
+    def test_wl_and_av_packs(self):
+        self.assertEqual([b.id for b in B.briefs_for_pack("wl")],
+                         [f"W{i}" for i in range(1, 7)])
+        self.assertEqual([b.id for b in B.briefs_for_pack("")],
+                         ["A1", "A2", "B1", "B2", "C1", "C2",
+                          "D1", "D2", "E1", "E2", "F1", "F2"])
+
+    def test_packs_partition_the_bank(self):
+        listed = [b.id for p in B.list_packs() for b in B.briefs_for_pack(p)]
+        self.assertEqual(listed, [b.id for b in B.BRIEFS])
+        self.assertEqual(len(listed), len(set(listed)))
+
+    def test_unknown_pack_raises(self):
+        with self.assertRaises(KeyError):
+            B.briefs_for_pack("nope")
+        with self.assertRaises(KeyError):
+            B.pack_label("nope")
+
+    def test_resolve_pack_aliases(self):
+        self.assertEqual(B.resolve_pack("av"), "")
+        self.assertEqual(B.resolve_pack("wl"), "wl")
+        self.assertEqual(B.resolve_pack("pax8"), "pax8")
+        with self.assertRaises(KeyError):
+            B.resolve_pack("nope")
+
+
 if __name__ == "__main__":
     unittest.main()

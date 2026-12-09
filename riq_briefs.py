@@ -1617,6 +1617,47 @@ def list_briefs() -> List[str]:
     return [b.id for b in BRIEFS]
 
 
+# --- Employer packs --------------------------------------------------------
+# The employer axis for scenario selection: a pack is the BUYER's world
+# (caller company, evidence bank, whisper primer). profiles.py is the REP's
+# vocabulary and stays independent of this. Insertion order here is the
+# display order in the UI and in --list-briefs --pack.
+# Never derive an employer label from brief.caller_company: the wl briefs
+# still carry the AudienceView default.
+# resolve_pack/PACK_ALIASES land here with the registry so it ships as one
+# tested unit; only Phase D consumes them (see Risk 10).
+PACK_LABELS: Dict[str, str] = {
+    "": "AudienceView",
+    "wl": "WellnessLiving",
+    "pax8": "Pax8",
+}
+
+# CLI-facing names ('' is not typeable as a flag value).
+PACK_ALIASES: Dict[str, str] = {"av": "", "wl": "wl", "pax8": "pax8"}
+
+
+def list_packs() -> List[str]:
+    """Pack ids in display order, skipping packs that have no briefs."""
+    return [p for p in PACK_LABELS if any(b.pack == p for b in BRIEFS)]
+
+
+def pack_label(pack: str) -> str:
+    """Employer display name for a pack id. KeyError on an unknown pack."""
+    return PACK_LABELS[pack]
+
+
+def briefs_for_pack(pack: str) -> List[RiqBrief]:
+    """The pack's briefs in bank order. KeyError on an unknown pack."""
+    if pack not in PACK_LABELS:
+        raise KeyError(pack)
+    return [b for b in BRIEFS if b.pack == pack]
+
+
+def resolve_pack(name: str) -> str:
+    """CLI pack name -> internal pack id ('av' -> ''). KeyError if unknown."""
+    return PACK_ALIASES[name]
+
+
 # --- WellnessLiving ground truth (owner pack Evidence Bank §4, verbatim).
 # State these exactly, nothing else — they are the buyer's side of the drill.
 
