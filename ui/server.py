@@ -75,7 +75,11 @@ def create_app(store=None, manager=None) -> Flask:
 
     @app.get("/api/briefs")
     def api_briefs():
-        return jsonify({"briefs": [{
+        return jsonify({
+            "packs": [{"id": p, "label": riq_briefs.pack_label(p),
+                       "briefs": [b.id for b in riq_briefs.briefs_for_pack(p)]}
+                      for p in riq_briefs.list_packs()],
+            "briefs": [{
             "id": b.id, "label": b.label, "persona": b.persona,
             "title": b.title, "company_desc": b.company_desc,
             "external_trigger": b.external_trigger,

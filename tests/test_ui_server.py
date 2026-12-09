@@ -102,6 +102,30 @@ class ServerTests(unittest.TestCase):
         a1 = next(b for b in briefs if b["id"] == "A1")
         self.assertIn("Susie", a1["label"])
 
+    def test_briefs_grouped_by_employer(self):
+        data = self.client.get("/api/briefs").get_json()
+        packs = data["packs"]
+        self.assertEqual([p["id"] for p in packs], ["", "wl", "pax8"])
+        self.assertEqual([p["label"] for p in packs],
+                         ["AudienceView", "WellnessLiving", "Pax8"])
+        pax8 = next(p for p in packs if p["id"] == "pax8")
+        self.assertEqual(pax8["briefs"], [f"P{i}" for i in range(1, 11)])
+        listed = [i for p in packs for i in p["briefs"]]
+        self.assertEqual(sorted(listed),
+                         sorted(b["id"] for b in data["briefs"]))
+        self.assertEqual(len(listed), len(set(listed)))
+        # the per-brief payload keeps its existing keys (additive change)
+        a1 = next(b for b in data["briefs"] if b["id"] == "A1")
+        for key in ("label", "persona", "title", "company_desc", "pack"):
+            self.assertIn(key, a1)
+
+    def test_start_accepts_pax8_brief(self):
+        run_id = self._start(brief="P5")
+        self.assertEqual(self.mgr.active.brief, "P5")
+        self._wait(run_id, lambda s: s["state"] == "your_turn")
+        self.client.post(f"/api/call/{run_id}/stop")
+        self._wait(run_id, lambda s: s["done"])
+
     def test_progress_empty_root(self):
         r = self.client.get("/api/progress?profile=generic_saas")
         self.assertEqual(r.status_code, 200)
