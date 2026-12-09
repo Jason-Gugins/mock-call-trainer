@@ -52,7 +52,7 @@ every UI call runs the identical loop and saves the identical artifacts
     .\.venv\Scripts\python.exe -m ui            # http://127.0.0.1:8765
 
 - **Practice** — progress metrics from `progress.py`, recent sessions.
-- **Setup** — voice/text mode, brief, difficulty, employer profile, buyer provider.
+- **Setup** — voice/text mode, employer (brief pack) + brief, difficulty, rep profile, buyer provider.
 - **Live call** — Dial / Talk / End call drive the same mic + Whisper + grading
   pipeline; text mode types lines instead. One call at a time (the mic is exclusive).
 - **Reviews** — every saved full call (CLI and UI alike): scorecard, transcript,

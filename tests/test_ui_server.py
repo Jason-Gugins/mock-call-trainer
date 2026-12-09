@@ -89,6 +89,17 @@ class ServerTests(unittest.TestCase):
             self.assertIn(b"Dialtone", r.data)
         self.assertIn(b'data-run="abc123"', self.client.get("/call/abc123").data)
 
+    def test_setup_page_has_employer_subsection(self):
+        html = self.client.get("/setup").get_data(as_text=True)
+        for needle in ('id="employer"', 'for="employer"',
+                       'id="employer-subsection"', 'id="employer-chip"',
+                       "renderEmployer", "Rep profile"):
+            self.assertIn(needle, html)
+        # the landing page must name the same axis the same way (Task 6b)
+        home = self.client.get("/").get_data(as_text=True)
+        self.assertIn("Rep profile", home)
+        self.assertNotIn("Employer profile", home)
+
     # -- read APIs ---------------------------------------------------------
 
     def test_config_and_briefs(self):

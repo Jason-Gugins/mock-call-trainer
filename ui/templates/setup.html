@@ -3,7 +3,8 @@
 {% block page %}setup{% endblock %}
 {% block content %}
 <h1>Set up the call</h1>
-<p class="sub">The buyer runs on the live LLM persona; grading and saving are the same deterministic shell as the CLI.</p>
+<p class="sub">The buyer runs on the live LLM persona; grading and saving are the same deterministic shell as the CLI.
+Employer picks the buyer's world; rep profile picks your vocabulary.</p>
 <div class="err" id="setup-err" hidden></div>
 
 <h2>Mode</h2>
@@ -26,13 +27,21 @@
 <h2>Scenario</h2>
 <div class="card">
   <div class="row">
-    <label class="lbl" for="brief">Brief</label>
-    <select id="brief"></select>
+    <label class="lbl" for="employer">Employer</label>
+    <select id="employer"></select>
     <label class="lbl" for="difficulty">Difficulty</label>
     <select id="difficulty"></select>
   </div>
+  <div class="card" id="employer-subsection">
+    <div class="row">
+      <label class="lbl" for="brief">Brief</label>
+      <select id="brief"></select>
+      <span class="chip" id="employer-chip"></span>
+    </div>
+    <dl class="brief-preview" id="brief-preview"></dl>
+  </div>
   <div class="row">
-    <label class="lbl" for="profile">Employer profile (your vocabulary)</label>
+    <label class="lbl" for="profile">Rep profile (your vocabulary)</label>
     <select id="profile"></select>
     <label class="lbl" for="provider">Buyer provider</label>
     <select id="provider">
@@ -41,7 +50,6 @@
     </select>
     <span class="chip" id="key-chip"></span>
   </div>
-  <dl class="brief-preview" id="brief-preview"></dl>
 </div>
 
 <h2>Session options</h2>
@@ -64,6 +72,7 @@
 <script>
 let MODE = "voice";
 let BRIEFS = [];
+let PACKS = [];
 let CFG = null;
 
 function renderBrief() {
@@ -77,6 +86,27 @@ function renderBrief() {
     <dt>Challenge hint (Q)</dt><dd>${esc(b.challenge_hint)}</dd>
     <dt>Play</dt><dd>${esc(b.play)}</dd>
     <dt>Likely objections</dt><dd>${b.objections.map(o => `<span class="chip">${esc(o)}</span>`).join(" ")}</dd>`;
+}
+// The per-employer subsection: the brief list holds ONLY the selected
+// employer's briefs. Keep the current pick when it belongs to that employer,
+// otherwise fall back to the employer's first brief. Refresh chip + preview.
+function renderEmployer() {
+  const pack = PACKS.find(p => p.id === el("employer").value) || PACKS[0];
+  if (!pack) return;
+  const n = pack.briefs.length;
+  el("employer-chip").textContent = `${pack.label} · ${n} scenario${n === 1 ? "" : "s"}`;
+  const sel = el("brief");
+  const keep = sel.value;
+  sel.innerHTML = "";
+  for (const id of pack.briefs) {
+    const b = BRIEFS.find(x => x.id === id);
+    if (!b) continue;
+    const o = document.createElement("option");
+    o.value = b.id; o.textContent = b.label;
+    sel.appendChild(o);
+  }
+  if (pack.briefs.includes(keep)) sel.value = keep;
+  renderBrief();
 }
 function renderKeyChip() {
   const has = el("provider").value === "zai" ? CFG.has_zai_key : CFG.has_openrouter_key;
@@ -93,12 +123,12 @@ function selectMode(card) {
 }
 async function init() {
   try {
-    [CFG, BRIEFS] = await Promise.all([api("/api/config"), api("/api/briefs")])
-      .then(([c, b]) => [c, b.briefs]);
-    for (const b of BRIEFS) {
+    [CFG, BRIEFS, PACKS] = await Promise.all([api("/api/config"), api("/api/briefs")])
+      .then(([c, b]) => [c, b.briefs, b.packs]);
+    for (const p of PACKS) {
       const o = document.createElement("option");
-      o.value = b.id; o.textContent = b.label + (b.pack === "wl" ? " · WellnessLiving" : "");
-      el("brief").appendChild(o);
+      o.value = p.id; o.textContent = `${p.label} (${p.briefs.length})`;
+      el("employer").appendChild(o);
     }
     for (const d of CFG.difficulties) {
       const o = document.createElement("option");
@@ -112,6 +142,7 @@ async function init() {
       el("profile").appendChild(o);
     }
     el("provider").value = CFG.buyer_provider_default === "zai" ? "zai" : "openrouter";
+    el("employer").addEventListener("change", renderEmployer);
     el("brief").addEventListener("change", renderBrief);
     el("provider").addEventListener("change", renderKeyChip);
     document.querySelectorAll(".mode-card[data-mode]").forEach(card => {
@@ -120,7 +151,7 @@ async function init() {
         if (e.key === "Enter" || e.key === " ") { e.preventDefault(); selectMode(card); }
       });
     });
-    renderBrief(); renderKeyChip();
+    renderEmployer(); renderKeyChip();
   } catch (e) { showErr("setup-err", e.message); }
 }
 el("start").addEventListener("click", async () => {
